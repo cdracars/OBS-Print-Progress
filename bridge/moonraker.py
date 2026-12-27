@@ -4,8 +4,10 @@ the real Moonraker API but from the same origin - no CORS setup needed.
 """
 
 import json
+import math
 import socket
 import threading
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -18,6 +20,28 @@ from .print_files import safe_path, MAX_UPLOAD
 HOP_HEADERS = {'connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'proxy-connection', 'te', 'trailer'}
 
 
+def positive_number(value):
+    try:
+        value = float(value)
+        return value if math.isfinite(value) and value >= 0 else None
+    except (ValueError, TypeError):
+        return None
+
+
+def remaining_estimate(state, elapsed, progress, slicer_total=None):
+    if state == 'complete':
+        return 0, 'complete'
+    if state not in ('printing', 'paused'):
+        return None, None
+    elapsed, progress, total = map(positive_number, (elapsed, progress, slicer_total))
+    if elapsed is not None and total is not None and total > elapsed:
+        return total - elapsed, 'slicer'
+    if elapsed and progress is not None and 0 < progress < 1:
+        remaining = elapsed * (1 - progress) / progress
+        return (remaining, 'elapsed-progress') if math.isfinite(remaining) else (None, None)
+    return None, None
+
+
 class MoonrakerAdapter(Adapter):
     kind = 'klipper'
     default_ports = (None, 7125)   # try port 80 (nginx) first, then Moonraker's own
@@ -25,6 +49,10 @@ class MoonrakerAdapter(Adapter):
     def __init__(self, cfg):
         super().__init__(cfg)
         self.base = None
+        self.metadata_key = None
+        self.metadata_lock = threading.Lock()
+        self.slicer_total = None
+        self.metadata_retry_at = 0
 
     # ---------------- connection ----------------
 
@@ -63,25 +91,48 @@ class MoonrakerAdapter(Adapter):
             except Exception:
                 self.base = None
                 raise
-            ps = st.get('print_stats', {})
-            self.update(
-                online=True, message='', state=ps.get('state') or 'standby', filename=ps.get('filename') or '',
-                progress=st.get('virtual_sdcard', {}).get('progress') or 0,
-                elapsed=ps.get('print_duration'), nozzle_target=st.get('extruder', {}).get('target'),
-                bed_target=st.get('heater_bed', {}).get('target'),
-                layer=(ps.get('info') or {}).get('current_layer'), total_layers=(ps.get('info') or {}).get('total_layer'),
-                nozzle=st.get('extruder', {}).get('temperature'), bed=st.get('heater_bed', {}).get('temperature'),
-            )
+            self.update_status(st)
             if self.stop_event.wait(3):
                 return
+
+    def update_status(self, status):
+        ps = status.get('print_stats', {})
+        state, filename = ps.get('state') or 'standby', ps.get('filename') or ''
+        progress = status.get('virtual_sdcard', {}).get('progress')
+        elapsed = ps.get('print_duration')
+        remaining, source = remaining_estimate(state, elapsed, progress)
+        self.update(online=True, message='', state=state, filename=filename,
+                    progress=progress, elapsed=elapsed, remaining=remaining, remaining_source=source,
+                    nozzle_target=status.get('extruder', {}).get('target'),
+                    bed_target=status.get('heater_bed', {}).get('target'),
+                    layer=(ps.get('info') or {}).get('current_layer'), total_layers=(ps.get('info') or {}).get('total_layer'),
+                    nozzle=status.get('extruder', {}).get('temperature'), bed=status.get('heater_bed', {}).get('temperature'))
+        key = (filename, self.snapshot()['_job_token'])
+        if state not in ('printing', 'paused') or not filename:
+            return
+        with self.metadata_lock:
+            if key != self.metadata_key:
+                self.metadata_key, self.slicer_total, self.metadata_retry_at = key, None, 0
+            if self.slicer_total is None and time.monotonic() >= self.metadata_retry_at:
+                self.metadata_retry_at = time.monotonic() + 60
+                try:
+                    url = (self.base or self.resolve_base()) + '/server/files/metadata?filename=' + quote(filename, safe='')
+                    with urllib.request.urlopen(url, timeout=3) as response:
+                        self.slicer_total = positive_number(json.load(response)['result'].get('estimated_time')) or None
+                except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                    # Metadata is optional; loss of an estimate isn't printer loss.
+                    pass
+            total = self.slicer_total
+        remaining, source = remaining_estimate(state, elapsed, progress, total)
+        with self.lock:
+            if key == (self.state.get('filename'), self._job_token) and self.state.get('state') == state:
+                self.state.update(remaining=remaining, remaining_source=source)
 
     def refresh_for_command(self):
         base = self.base or self.resolve_base()
         with urllib.request.urlopen(base + '/printer/objects/query?print_stats&virtual_sdcard&extruder&heater_bed', timeout=5) as response:
             st = json.load(response)['result']['status']
-        ps = st.get('print_stats', {})
-        self.update(online=True, state=ps.get('state', 'standby'), filename=ps.get('filename', ''),
-                    progress=st.get('virtual_sdcard', {}).get('progress'), elapsed=ps.get('print_duration'))
+        self.update_status(st)
 
     def perform_command(self, action):
         operation = {'pause': 'pause', 'resume': 'resume', 'cancel': 'cancel'}[action]

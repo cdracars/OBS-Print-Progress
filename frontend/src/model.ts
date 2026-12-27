@@ -27,7 +27,7 @@ export const printerSchema = equipmentSchema.extend({
   }),
   job: z.object({
     state: z.string(), filename: z.string().default(''), progress: maybeNumber, elapsed: maybeNumber,
-    remaining: maybeNumber, layer: maybeNumber, total_layers: maybeNumber,
+    remaining: maybeNumber, remaining_source: z.string().nullable().optional(), layer: maybeNumber, total_layers: maybeNumber,
     token: z.string().nullable().default(null), observed_at: maybeNumber, age: maybeNumber, updates: z.string().optional()
   }),
   readings: z.record(z.string(), z.number().finite().nullable()),

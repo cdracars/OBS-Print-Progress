@@ -380,7 +380,7 @@ class Dashboard:
                                    'observed_at': job_observed, 'age': job_age,
                                    'updates': 'continuous delta stream' if continuous is True else 'source observations',
                                    'progress': number(state.get('progress')) if observed is not None else None, 'elapsed': number(state.get('elapsed')),
-                                   'remaining': number(state.get('remaining')), 'layer': state.get('layer'),
+                                   'remaining': number(state.get('remaining')), 'remaining_source': state.get('remaining_source'), 'layer': state.get('layer'),
                                    'total_layers': state.get('total_layers'), 'token': state.get('_job_token')},
                               readings={k: number(state.get(k)) for k in
                                         ('nozzle', 'nozzle_target', 'bed', 'bed_target', 'chamber', 'chamber_target')},

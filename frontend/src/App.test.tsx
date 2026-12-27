@@ -47,6 +47,9 @@ it('opens the exact printers counted by each summary, then opens a selected prin
   const offline = structuredClone(ready);
   offline.ci_id = 'ci-offline'; offline.id = 'offline'; offline.name = 'Offline printer'; offline.connection.state = 'offline';
   raw.printers.push(ready, offline);
+  const otherPrinting = { ...structuredClone(raw.printers[0]), ci_id: 'ci-printing-2', id: 'printing-2', name: 'Other printing printer' };
+  const otherReady = { ...structuredClone(ready), ci_id: 'ci-ready-2', id: 'ready-2', name: 'Other ready printer' };
+  raw.printers.push(otherPrinting, otherReady);
   const client = new FleetClient(async () => raw); await client.refresh();
   render(<App api={new DashboardApi(false)} client={client} />);
   await userEvent.hover(screen.getByRole('button', { name: 'Printing now' }));
@@ -63,6 +66,18 @@ it('opens the exact printers counted by each summary, then opens a selected prin
   expect(within(group).queryByRole('button', { name: /Offline printer/ })).toBeNull();
   await userEvent.click(within(group).getByRole('button', { name: /Ready printer/ }));
   expect(screen.getByRole('dialog', { name: 'Ready printer' })).toBeTruthy();
+});
+
+it.each(['All printers', 'Printing now', 'Ready / finished'])('opens a single printer directly from %s', async label => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  const raw = wireFleet();
+  if (label === 'Ready / finished') raw.printers[0].job.state = 'complete';
+  const client = new FleetClient(async () => raw); await client.refresh();
+  render(<App api={new DashboardApi(false)} client={client} />);
+  await userEvent.click(within(screen.getByRole('region', { name: 'Fleet summary' })).getByRole('button', { name: label }));
+  expect(screen.getByRole('dialog', { name: 'Test printer' })).toBeTruthy();
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  expect(screen.queryByText(/Select a printer to open its details/)).toBeNull();
 });
 
 it('keeps one printer dialog and its equipment editor stable across repeated fleet updates', async () => {

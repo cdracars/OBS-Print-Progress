@@ -72,7 +72,7 @@ export function App({ api, client }: { api: DashboardApi; client: FleetClient })
         {!connected && state.fleet && <p className="snapshot-note">Last-known counts from the previous host snapshot.</p>}
         <section className="summary" aria-label="Fleet summary">
           {summaryGroups.map(group => <SummaryMetric key={group.label} label={group.label} value={state.fleet ? group.printers.length : null} foot={group.foot}
-            className={group.label === 'Printing now' ? 'metric-printing' : ''} preview={group.printers.map(p => `${p.name} · ${printerLabel(p, state, now)}`)} onClick={() => setSummaryGroup(group.label)} />)}
+            className={group.label === 'Printing now' ? 'metric-printing' : ''} preview={group.printers.map(p => `${p.name} · ${printerLabel(p, state, now)}`)} action={group.printers.length === 1 ? 'Open printer' : 'See printers'} onClick={() => { if (group.printers.length === 1) { setSummaryGroup(null); setDetailsId(group.printers[0].ci_id); } else setSummaryGroup(group.label); }} />)}
           <SummaryMetric label="Needs attention" value={state.fleet || hostIssue ? attentionCount : null} foot={attentionCount ? 'to review' : state.fleet ? 'All clear' : 'Connecting'}
             className={`attention-metric ${attentionCount ? 'has-issues' : 'all-clear'}`} note={attentionDescription}
             preview={[...(hostIssue ? [hostTitle] : []), ...printerIssues.map(p => `${p.name} · ${reasons(p, state, now).join(' · ')}`)]}
