@@ -5,6 +5,7 @@ const recordFields = {
   ci_id: z.string().min(1), id: z.string().min(1), name: z.string().min(1),
   class: z.string().default('printer'), type: z.string().default('unknown'),
   owner: z.string().default(''), location: z.string().default(''), evidence: z.string().default(''),
+  source_notes: z.object({ source: z.string(), model: z.string().optional(), firmware: z.string().optional(), interface: z.string().optional(), controller_host: z.string().optional(), build_volume: z.string().optional(), last_updated: z.string().optional() }).optional(),
   lifecycle: z.enum(['planned', 'active', 'maintenance', 'retired']).default('planned'),
   revision: z.number().default(1),
   relationships: z.array(z.object({ type: z.string(), target: z.string(), recorded_at: z.number().optional() })).default([])

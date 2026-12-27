@@ -6,6 +6,7 @@ import { presentPrinter } from '../fleet-client';
 import { ageText, duration, familyNames, printerLabel, reasons, temp } from '../view';
 import { Button, Dialog, InlineError } from './ui';
 import { CameraView } from './CameraView';
+import { EquipmentNotes } from './EquipmentNotes';
 import { ConfirmDialog, type Confirmation } from './ConfirmDialog';
 
 export function PrinterDetails({ printer: p, session, onClose, onEquipment, onFiles, onConnection, suspended }: { printer: Printer; session: Session; onClose: () => void; onEquipment: (equipment: Equipment) => void; onFiles: () => void; onConnection: () => void; suspended?: boolean }) {
@@ -39,13 +40,13 @@ export function PrinterDetails({ printer: p, session, onClose, onEquipment, onFi
     </div><div><span className="overline">{presented.lastKnown ? 'LAST KNOWN JOB' : 'CURRENT / LAST REPORTED JOB'}</span><h3 className="detail-filename">{p.job.filename || 'No job reported'}</h3>
       <div className="detail-readings">{(p.technology === 'resin' ? [['Vat / chamber', p.readings.chamber]] : [['Nozzle', p.readings.nozzle], ['Bed', p.readings.bed], ['Chamber', p.readings.chamber]]).map(([name, value]) => <div key={String(name)}><small>{name}</small><b>{temp(typeof value === 'number' ? value : null)}</b></div>)}<div><small>Remaining estimate</small><b>{p.job.state === 'complete' ? 'Complete' : duration(p.job.remaining)}</b></div></div>
       <dl className="detail-facts"><dt>Connection update</dt><dd>{ageText(presented.age)}</dd><dt>Owner</dt><dd>{p.owner || 'Not recorded'}</dd><dt>Lifecycle</dt><dd>{p.lifecycle}</dd><dt>Support evidence</dt><dd>{p.capabilities.monitoring}</dd></dl>
-      {p.job.updates === 'continuous delta stream' && <p className="muted">Job values update when the printer reports a change.</p>}{p.connection.message && <p className="muted">{p.connection.message}</p>}<p className="muted">{p.evidence || 'No physical qualification evidence recorded.'}</p>
+      {p.job.updates === 'continuous delta stream' && <p className="muted">Job values update when the printer reports a change.</p>}{p.connection.message && <p className="muted">{p.connection.message}</p>}<EquipmentNotes equipment={p} />{p.evidence && <p className="muted">{p.evidence}</p>}
       <div className="detail-links">{p.capabilities.files && <Button variant="primary" disabled={!connected} onClick={onFiles}>Files & print</Button>}<Button onClick={() => onEquipment(p)}>Equipment record</Button><Button onClick={onConnection}>Connection settings</Button>{p.native_url && <a href={p.native_url} target="_blank" rel="noopener noreferrer">{p.native_connection === 'Ethernet' ? 'Ethernet controls' : 'Native controls'} ↗</a>}</div>
       {p.capabilities.can_enable && <p><Button disabled={!connected || busy} onClick={() => {
-        if (!p.evidence.trim()) { setError('Record your model, firmware and supervised-use notes before enabling controls.'); onEquipment(p); return; }
-        setConfirmation({ title: 'Enable supervised controls?', message: `${p.name}: protocol implementation is not physical qualification. Enable only for supervised use on the intended printer after checking its configuration.`, label: 'Enable controls', run: () => execute(async () => { await session.api.controls(p.ci_id, true); setNotice('Supervised controls enabled.'); }) });
-      }}>Enable supervised controls</Button></p>}
-      {p.capabilities.controls_enabled && <p><Button disabled={!connected || busy} onClick={() => void execute(async () => { await session.api.controls(p.ci_id, false); setNotice('Controls disabled.'); })}>Disable controls</Button></p>}
+        if (!p.evidence.trim() && !(p.source_notes?.model && p.source_notes?.firmware)) { setError('Link the existing model and firmware notes, or add equipment notes before enabling file printing.'); onEquipment(p); return; }
+        setConfirmation({ title: 'Enable file printing?', message: `${p.name}: allow starting reviewed files on this printer. Each start still requires checking the selected file and the build surface.`, label: 'Enable file printing', run: () => execute(async () => { await session.api.controls(p.ci_id, true); setNotice('File printing enabled.'); }) });
+      }}>Enable file printing</Button></p>}
+      {p.capabilities.controls_enabled && <p><Button disabled={!connected || busy} onClick={() => void execute(async () => { await session.api.controls(p.ci_id, false); setNotice('File printing disabled.'); })}>Disable file printing</Button></p>}
       {p.last_command?.action === 'start' && p.last_command.outcome === 'unknown' && <p><Button disabled={!connected || busy} onClick={() => {
         const requestId = p.last_command!.request_id;
         setConfirmation({ title: 'Review uncertain start', message: `Inspect ${p.name} and its build surface. Confirm only if the request for ${p.last_command!.path || 'the selected file'} did not start a print.`, label: 'I checked: no print started', run: () => execute(async () => { await session.api.resolveStart(p.ci_id, requestId); }) });

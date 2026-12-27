@@ -19,6 +19,7 @@ Python 3.8+ standard library only.
 
 import argparse
 import ipaddress
+import hmac
 import json
 import mimetypes
 import os
@@ -26,8 +27,10 @@ import sys
 import threading
 import tempfile
 import webbrowser
+import urllib.error
+import ftplib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit, unquote
+from urllib.parse import urlsplit, unquote, parse_qs
 
 from bridge.base import wait_until
 from bridge.bambu import BambuAdapter
@@ -42,6 +45,8 @@ from bridge.access import Access
 from bridge.demo import DemoFleet
 from bridge.anycubic import PhotonP1Adapter
 from bridge.cameras import CameraPool
+from bridge.native_links import NativeLinks
+from bridge.print_files import PrintFiles, MAX_UPLOAD
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 VERSION = '2.0.0'
@@ -60,7 +65,7 @@ ADAPTERS = {
 # with access codes) stays private.
 STATIC_EXT = {'.html', '.js', '.css', '.png', '.jpg', '.jpeg', '.svg', '.ico', '.webp'}
 STATIC_FILES = {'theme-custom.css'}
-PRIVATE_DIRS = ('bridge', 'tests', '.git')
+PRIVATE_DIRS = ('bridge', 'tests', '.git', 'frontend', 'node_modules', '.npm-cache', '.runtime', '.preview', '.codex', '.agents')
 
 
 class Hub:
@@ -188,16 +193,22 @@ class Handler(BaseHTTPRequestHandler):
             pass
         except (ValueError, TypeError, KeyError) as err:
             return send_error_json(self, 400, str(err))
+        except (OSError, urllib.error.URLError, ftplib.Error):
+            return send_error_json(self, 502, 'Printer did not complete the request. Check its connection; no automatic retry was sent.')
 
     # ---------------- static files ----------------
 
     def static(self, path):
+        if path == '/dashboard.html' and os.path.isfile(os.path.join(ROOT, 'web', 'index.html')):
+            path = '/web/index.html'
+        elif path == '/dashboard-legacy.html':
+            path = '/dashboard.html'
         rel = os.path.normpath(unquote(path).lstrip('/'))
         full = os.path.join(ROOT, rel)
         ext = os.path.splitext(rel)[1].lower()
         inside = os.path.commonpath([os.path.realpath(ROOT), os.path.realpath(full)]) == os.path.realpath(ROOT)
         allowed = inside and (ext in STATIC_EXT or rel in STATIC_FILES) and not rel.startswith(('..', '/')) \
-            and not rel.split(os.sep)[0] in PRIVATE_DIRS
+            and not rel.split(os.sep)[0].casefold() in PRIVATE_DIRS and not rel.split(os.sep)[0].casefold().startswith('printdesk-demo-')
         if not allowed or not os.path.isfile(full):
             return send_error_json(self, 404, 'Not found')
         with open(full, 'rb') as f:
@@ -230,7 +241,17 @@ class Handler(BaseHTTPRequestHandler):
             return send_error_json(self, 403, 'Cross-origin request blocked')
 
         if route == 'info' and self.command == 'GET':
-            return send_json(self, {'version': VERSION, 'types': list(ADAPTERS)})
+            return send_json(self, {'version': VERSION, 'types': list(ADAPTERS), 'app': 'print-desk',
+                'instance_id': os.environ.get('PRINTDESK_INSTANCE'), 'config_fingerprint': os.environ.get('PRINTDESK_CONFIG_FINGERPRINT')})
+
+        if route == 'host/stop' and self.command == 'POST':
+            expected = os.environ.get('PRINTDESK_STOP_TOKEN', '')
+            token = self.read_json().get('token', '')
+            if not ipaddress.ip_address(self.client_address[0]).is_loopback or not expected or not isinstance(token, str) or not hmac.compare_digest(expected, token):
+                return send_error_json(self, 403, 'Only the local managed launcher can stop this host')
+            send_json(self, {'stopping': True})
+            threading.Thread(target=self.server.shutdown, daemon=True).start()
+            return
 
         dashboard = getattr(self.server, 'dashboard', None)
         demo = getattr(self.server, 'demo', None)
@@ -238,7 +259,7 @@ class Handler(BaseHTTPRequestHandler):
             if not demo:
                 return send_error_json(self, 404, 'Simulation unavailable')
             dashboard, configs, adapters = demo.dashboard, demo.configs, demo.adapters
-            if route not in ('fleet', 'events', 'equipment', 'commands', 'inventory/export', 'inventory/preview', 'inventory/import') and not route.startswith(('equipment/', 'connections/', 'camera/')):
+            if route not in ('fleet', 'events', 'equipment', 'commands', 'inventory/export', 'inventory/preview', 'inventory/import') and not route.startswith(('equipment/', 'connections/', 'camera/', 'files/')):
                 return send_error_json(self, 400, 'Simulation cannot change real printer connections')
         else:
             configs = self.store.printers()
@@ -248,8 +269,36 @@ class Handler(BaseHTTPRequestHandler):
             if 'demo=1' in query.split('&'):
                 demo.tick()
             payload = dashboard.fleet(configs, adapters)
+            manager = getattr(self.server, 'native_links', None)
+            links = manager.snapshot(configs) if manager and 'demo=1' not in query.split('&') else {}
+            for card in payload['printers']:
+                native = links.get(card['id'])
+                if native:
+                    card['native_url'], card['native_connection'] = native['url'], native['connection']
+                    card['native_checking'] = native['checking']
             payload['mode'] = 'simulation' if 'demo=1' in query.split('&') else 'live'
             return send_json(self, payload)
+        if dashboard and route.startswith('files/'):
+            ci_id, _, operation = route[len('files/'):].partition('/')
+            service = getattr(demo, 'print_files', None) if 'demo=1' in query.split('&') else getattr(self.server, 'print_files', None)
+            if not service:
+                return send_error_json(self, 404, 'File service unavailable')
+            if not operation and self.command == 'GET':
+                return send_json(self, service.listing(ci_id,configs,adapters))
+            if self.command == 'POST' and operation == 'upload':
+                length=int(self.headers.get('Content-Length') or 0)
+                if not 0 < length <= MAX_UPLOAD:
+                    raise ValueError('Upload a non-empty file up to 64 MiB')
+                data=self.rfile.read(length)
+                if len(data)!=length:raise ValueError('Upload was interrupted')
+                return send_json(self,service.upload(ci_id,parse_qs(query).get('name',[''])[0],data,configs,adapters))
+            if self.command == 'POST' and operation == 'prepare':
+                return send_json(self,service.prepare(ci_id,self.read_json().get('path'),configs,adapters))
+            if self.command == 'POST' and operation == 'start':
+                return send_json(self,{'command':service.start(ci_id,self.read_json(),configs,adapters)})
+            if self.command == 'POST' and operation == 'resolve':
+                return send_json(self,{'command':service.resolve_not_started(ci_id,self.read_json(),configs,adapters)})
+            return send_error_json(self,404,'Unknown file operation')
         if dashboard and route == 'events' and self.command == 'GET':
             return send_json(self, {'events': dashboard.events()})
         if dashboard and route == 'equipment' and self.command == 'POST':
@@ -282,6 +331,8 @@ class Handler(BaseHTTPRequestHandler):
             ad = adapters.get(route[len('camera/'):])
             if not ad:
                 return send_error_json(self, 404, 'Camera not configured')
+            if ad.kind=='bambu' and getattr(ad,'browser_camera_supported',False) and not ad.cfg.get('camera'):
+                return ad.serve_camera(self)
             pool = getattr(self.server, 'cameras', None)
             if not pool:
                 return send_error_json(self, 404, 'Camera sharing unavailable')
@@ -289,7 +340,11 @@ class Handler(BaseHTTPRequestHandler):
 
         if route == 'printers' and self.command == 'GET':
             status = {s['id']: s for s in self.hub.summaries()}
-            return send_json(self, {'printers': [dict(masked(p), status=status.get(p['id'])) for p in self.store.printers()]})
+            manager=getattr(self.server,'native_links',None)
+            native=manager.snapshot(configs) if manager else {}
+            return send_json(self, {'printers': [dict(masked(p), status=status.get(p['id']),
+                              native_url=native.get(p['id'],{}).get('url'),
+                              native_connection=native.get(p['id'],{}).get('connection')) for p in configs]})
 
         if route == 'printers' and self.command == 'POST':
             data = self.read_json()
@@ -356,7 +411,6 @@ def main():
 
     store = ConfigStore(args.config)
     Handler.store = store
-    Handler.hub = Hub(store)
 
     try:
         httpd = ThreadingHTTPServer((host, args.port), Handler)
@@ -364,12 +418,20 @@ def main():
         print('Could not listen on port %d: %s' % (args.port, err))
         print('Is the server already running? Otherwise try: python server.py --port 8001')
         sys.exit(1)
+    Handler.hub = Hub(store)
     httpd.daemon_threads = True
     httpd.verbose = args.verbose
     httpd.lan = network
     httpd.access = access
     httpd.cameras = CameraPool()
     httpd.dashboard = Dashboard(os.path.join(os.path.dirname(os.path.abspath(args.config)), 'dashboard.sqlite3'))
+    httpd.print_files = PrintFiles(httpd.dashboard)
+    try:
+        with open(os.path.join(ROOT,'dashboard-links.local.json'),encoding='utf8') as records:
+            native_records=json.load(records)
+    except (FileNotFoundError,ValueError):
+        native_records={}
+    httpd.native_links=NativeLinks(native_records)
     demo_folder = tempfile.TemporaryDirectory(prefix='printdesk-demo-')
     httpd.demo = DemoFleet(os.path.join(demo_folder.name, 'demo.sqlite3'))
 
@@ -379,7 +441,7 @@ def main():
     print('  Printers:     %d configured (%s)' % (len(store.printers()), args.config))
     if args.lan:
         print('  Listening on all network interfaces (--lan)')
-    print('Keep this window open while streaming. Press Ctrl+C to stop.')
+    print('Background host: use launch_dashboard.py stop to close it.' if os.environ.get('PRINTDESK_INSTANCE') else 'Keep this window open while streaming. Press Ctrl+C to stop.')
     if not args.no_browser:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:
@@ -388,6 +450,7 @@ def main():
         print('\nStopped.')
     finally:
         httpd.cameras.close()
+        httpd.native_links.close()
         httpd.server_close()
         for ad in Handler.hub.adapters.values():
             ad.stop()

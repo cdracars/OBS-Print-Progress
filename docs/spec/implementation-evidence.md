@@ -51,3 +51,33 @@ Before treating this preview as the specification's release, finish the pending 
 ## Camera startup follow-up
 
 The operator observed that some cameras eventually loaded but took a long time to start. The earlier HTTP 502 observations establish a temporary upstream failure rather than permanent camera unavailability. Measure first-frame timing per camera, expose a loading state, and review the first-frame timeout before claiming camera readiness. No printer camera service was restarted during this check.
+
+## 2026-11-15 file and Ethernet increment
+
+- FR-16: Added stored-file browsing, unique-name uploads (64 MiB maximum, never auto-start), expiring file review and explicit single-printer starts for Moonraker/U1 and Bambu sliced external-spool projects. Bambu plate selection, sliced model checks, archive digest revalidation and correlated MQTT acceptance are separate from a later matching job observation. AMS/multi-material dispatch remains in Bambu Studio. Other families retain native dispatch.
+- Guards cover permissions/lifecycle, fresh idle status immediately before dispatch, changed files/configuration/jobs, bed/profile confirmations, duplicate request IDs and unresolved prior starts. Unknown delivery blocks a new start until an operator records the result of a physical inspection. Upload and file-list endpoints share LAN authentication/request validation with the rest of the API.
+- FR-17: Background probes prefer the recorded Ethernet endpoints for the four configured Klipper printers. The fleet and setup links share the host's current preference, with configured-address fallback. Printer connection configuration remains unchanged. Address records stay in ignored local JSON; none are hardcoded into published source.
+- Live read-only verification: Hoss returned 804 G-code files. The A1 Mini returned 25 stored projects; an inspected project reported plate 1, A1 mini and single-material PLA. The device's MLSD rejection/relative NLST response exposed a fallback defect, now covered by a regression test. Idle Bambu Wi-Fi heartbeat deltas keep connection observations current; job-affecting starts still obtain a fresh full job report.
+- The browser exercised review, explicit confirmation and confirmed feedback only against isolated simulated printers. No physical upload/start was performed. The live A1 Mini library/review and four Ethernet links were inspected. Phone file-library layout was checked at 390px.
+- Seven file workflow tests cover real fake-printer HTTP contracts, upload/start separation, unchanged selection/clearance, no duplicate uncertain dispatch, manual resolution, new matching-job confirmation, Bambu archive/MQTT behavior, NLST compatibility and the full application HTTP route flow. One additional Ethernet test covers non-blocking checks, preference, fallback and changed configuration.
+
+See [protocol research](file-print-protocols.md). Remaining hardware qualification, alternate printer-family dispatch, AMS and public/remote deployment gates still apply.
+
+Final verification for this increment: 77 Python tests completed (73 passed; four existing OpenSSL-dependent integration cases skipped), all six JavaScript test files passed, controller/file-browser syntax checks passed, and Git whitespace checks passed. No physical print-start/upload test was performed. The new changes remain local pending review.
+
+## Actionable attention summary
+
+The attention metric now names affected printers and explains their conditions (paused/error, offline/stale/released, maintenance). One affected printer opens its detail directly; multiple printers open the attention list with individual open links. Zero is an explicit green all-clear state, including link, hover and focus styling. Summary and attention-list polling preserve keyboard focus. Public presentation tests cover zero/one/multiple targets and combined reasons; browser checks verified single/multiple navigation and Enter activation after refresh using simulation only. The live dashboard was refreshed and its zero/all-clear presentation inspected; no physical printer commands were sent.
+
+## Bambu delta-stream freshness and dashboard camera correction
+
+The A1 Mini screenshot exposed a false stale warning: an active job's last changed field could be older than 15 seconds while valid Bambu status deltas continued arriving. The dashboard now distinguishes connection updates from job-field update time. A complete baseline plus continuing ordered status deltas keeps the connection fresh; job timestamps remain unchanged until actual job data arrives. Silence still ages out, and every reconnect invalidates the baseline until a new full job report arrives. Explicit fresh-state checks before print starts remain in place.
+
+The dashboard previously omitted the existing A1/P1-family JPEG transport. Its camera capability and API route now use the same per-adapter Bambu CameraHub used by OBS. A visible loading state survives UI refreshes, and restarting a camera worker discards old cached frames. X1/P2S/H2 RTSPS conversion remains outside this browser path.
+
+Verification: a deterministic replay reproduced the old 18-second false-stale result, then passed with separate connection/job timestamps; it also verifies silence and reconnect guards. An HTTP regression verifies Bambu camera dispatch uses the existing transport rather than the generic HTTP pool. Live camera HTTP returned JPEG data after 3.64 seconds, and the browser decoded/displayed a 1680×1080 frame from the A1 Mini. Three live status samples over 16 seconds stayed online while job data changed. No physical print-control commands were sent. Full suite: 79 Python cases (75 passed, four OpenSSL-dependent skips), all six JavaScript test files passed; syntax and whitespace checks passed.
+
+
+## React dashboard and managed host
+
+The primary dashboard now uses React/TypeScript with included production assets; Python retains printer connections and all checked machine operations. Host loss preserves dated last-known values, stable cards retain cameras/forms, and the background launcher supports start/reuse/status/stop/restart. Build/type checks, 8 frontend tests, the full 80-case Python suite (76 passed, four existing skips) and all six root JavaScript files passed. Browser validation covered simulated file start, host failure/recovery, 390px detail layout and live read-only monitoring of six printers with an A1 Mini JPEG preview. No real upload or print-control command was sent. Full evidence and limitations: [frontend migration](frontend-migration.md).

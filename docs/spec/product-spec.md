@@ -83,3 +83,14 @@ Use PF PrintFloor's fleet density/filtering and shared-camera ideas, Gantry's se
 ## Release acceptance
 
 The first usable release requires traceable acceptance evidence for FR-01 through FR-15 and the qualified NFR targets. Record each printer/capability as unavailable, documented, simulated or physically verified. It is acceptable to release a clearly marked preview with declared gaps; it is not acceptable to advertise all-family controls without physical verification of those controls. See the [acceptance plan](acceptance-plan.md) for scenarios and the [operating model](operating-model.md) for release authority.
+
+## 2026-11-15 manual dispatch increment
+
+Cody requested file selection/printing from the dashboard and available Ethernet controls. This extends the preview with explicit, operator-initiated single-file dispatch; queues and automatic dispatch remain outside scope.
+
+| ID | Requirement | Acceptance |
+| --- | --- | --- |
+| FR-16 | Browse printer files and upload sliced files without automatic start; review and explicitly start one selected file on supported families | Upload never commands motion; clearance/profile confirmation, fresh idle state, unchanged selection and control permission precede a recorded, non-retried start; a later matching observed job confirms it |
+| FR-17 | Prefer an explicitly recorded reachable Ethernet control link, with configured-address fallback | Checks are bounded/background; changed configured targets withhold the old mapping; no printer connection is silently changed |
+
+Initial implementation covers Klipper/Moonraker/U1 G-code and Bambu sliced 3MF external-spool plates. Unsupported CC/Prusa/resin dispatch remains in native tools. AMS, raw models, queues and unattended batch printing are excluded. Tests use fake transports and simulated printers; physical starts need supervision and model/firmware qualification.

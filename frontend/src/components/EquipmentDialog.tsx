@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import type { Equipment } from '../model';
 import type { Session } from '../session';
 import { Button, Dialog, InlineError } from './ui';
+import { EquipmentNotes } from './EquipmentNotes';
 
 const classes = ['printer', 'host', 'camera', 'deployment', 'application', 'business_service', 'offering', 'technology_service'];
 const relations = ['supports', 'controls', 'observes', 'runs_on', 'monitors', 'realized_by', 'has_offering'];
@@ -22,6 +23,7 @@ export function EquipmentDialog({ equipment, allEquipment, session, onClose, onC
   }
   return <Dialog title={equipment ? `Edit ${equipment.name}` : 'Add equipment or service'} eyebrow="EQUIPMENT RECORD" onClose={onClose} busy={busy}>
     <form onSubmit={save}>
+      {equipment && <EquipmentNotes equipment={equipment} />}
       {!equipment && <label>Record class<select value={draft.class} onChange={e => field('class', e.target.value)}>{classes.map(name => <option key={name} value={name}>{name.replaceAll('_', ' ')}</option>)}</select></label>}
       <label>Display name<input required maxLength={120} value={draft.name} onChange={e => field('name', e.target.value)} /></label>
       <div className="form-grid"><label>Owner<input maxLength={120} value={draft.owner} onChange={e => field('owner', e.target.value)} /></label><label>Location<input maxLength={120} value={draft.location} onChange={e => field('location', e.target.value)} /></label></div>

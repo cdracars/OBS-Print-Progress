@@ -11,8 +11,10 @@ import time
 import uuid
 import re
 from contextlib import contextmanager
+from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 from .base import CommandRejected
+from .equipment_notes import equipment_notes
 
 
 def number(value):
@@ -67,7 +69,12 @@ class Dashboard:
 
     def items(self):
         with self.lock, self.db() as db:
-            return [json.loads(row[0]) for row in db.execute('SELECT data FROM equipment ORDER BY rowid')]
+            items = [json.loads(row[0]) for row in db.execute('SELECT data FROM equipment ORDER BY rowid')]
+        for item in items:
+            notes = equipment_notes(Path(self.path).with_name('equipment-notes.json'), item['id'])
+            if notes:
+                item['source_notes'] = notes
+        return items
 
     def create_item(self, data):
         if data.get('class') not in self.CLASSES:
@@ -219,7 +226,8 @@ class Dashboard:
             if not row:
                 raise ValueError('Equipment not found')
             item = json.loads(row[0])
-            if enabled and not item.get('evidence'):
+            notes = equipment_notes(Path(self.path).with_name('equipment-notes.json'), item['id'])
+            if enabled and not item.get('evidence') and not (notes and notes.get('model') and notes.get('firmware')):
                 raise ValueError('Record model/firmware and supervised-use evidence in Equipment first')
             item['controls_enabled'] = bool(enabled)
             item['revision'] += 1
@@ -288,9 +296,12 @@ class Dashboard:
                 if not card:
                     continue
                 if command['outcome'] in ('accepted', 'unknown'):
-                    expected = {'pause': ('paused',), 'resume': ('printing',), 'cancel': ('cancelled', 'standby')}.get(command['action'], ())
+                    expected = {'pause': ('paused',), 'resume': ('printing',), 'cancel': ('cancelled', 'standby'), 'start': ('printing',)}.get(command['action'], ())
                     newer = (card['connection']['observed_at'] or 0) > command['at']
-                    if newer and not card['connection']['stale'] and card['job']['token'] == command['job_token'] and card['job']['state'] in expected:
+                    matching = card['job']['token'] == command['job_token']
+                    if command['action']=='start':
+                        matching = bool(card['job']['token'] and card['job']['token']!=command['job_token'] and card['job']['filename']==command.get('expected_filename'))
+                    if newer and not card['connection']['stale'] and matching and card['job']['state'] in expected:
                         command.update(outcome='confirmed', message='The same observed job reached the requested state; no automatic retry was sent.')
                         db.execute('UPDATE commands SET data=? WHERE request_id=?', (json.dumps(command), command['request_id']))
                         self._record(db, command['ci_id'], 'command', {'action': command['action'], 'outcome': 'confirmed'})
@@ -312,11 +323,19 @@ class Dashboard:
             adapter = adapters.get(item['id'])
             state = adapter.snapshot() if adapter else {}
             observed = state.get('_observed_at')
-            if state.get('state') in ('printing', 'paused') and state.get('_job_observed_at') is not None:
-                observed = min(observed or state['_job_observed_at'], state['_job_observed_at'])
+            job_observed = state.get('_job_observed_at', observed)
+            continuous = state.get('_delta_stream_valid')
             age = max(0, now - observed) if observed is not None else None
+            job_age = max(0, now - job_observed) if job_observed is not None else None
             threshold = max(15, 3 * (number(cfg.get('updateInterval')) or 5000) / 1000)
             stale = age is None or age > threshold
+            # A complete Bambu baseline is maintained by its ordered delta stream:
+            # an unchanged value is not a dead connection. After any reconnect a
+            # new baseline is required. Other families retain their job-age guard.
+            if continuous is False:
+                stale = True
+            elif continuous is not True and state.get('state') in ('printing','paused') and job_age is not None:
+                stale = stale or job_age > threshold
             connection = 'online' if state.get('online') else 'offline'
             if connection == 'online' and stale:
                 connection = 'stale'
@@ -326,7 +345,9 @@ class Dashboard:
             for secret in (cfg.get('accessCode'), cfg.get('camera')):
                 if secret:
                     message = message.replace(str(secret), '[private]')
-            available = bool(adapter and hasattr(adapter, 'perform_command') and item.get('controls_enabled') and
+            # Routine actions operate on an already observed job. Equipment
+            # paperwork and the separate file-start opt-in must not block them.
+            available = bool(adapter and hasattr(adapter, 'perform_command') and
                              connection == 'online' and item['lifecycle'] not in ('retired', 'planned'))
             actions = []
             if available:
@@ -334,10 +355,17 @@ class Dashboard:
                     actions = ['pause', 'cancel']
                 elif state.get('state') == 'paused':
                     actions = ['resume', 'cancel'] if item['lifecycle'] != 'maintenance' else ['cancel']
-            reason = 'Operator enabled for supervised use; physical qualification is not asserted.' if item.get('controls_enabled') else 'Supervised controls are disabled. Enable explicitly after checking the target and recording evidence.'
+            reason = 'Controls follow the current printer connection and job state.'
+            if not adapter or not hasattr(adapter, 'perform_command'):
+                reason = 'Use the printer or its native controls for pause, resume and cancel.'
+            elif item['lifecycle'] in ('retired', 'planned'):
+                reason = 'Controls unavailable for retired or planned equipment.'
+            elif item['lifecycle'] == 'maintenance':
+                reason = 'Resume unavailable while this printer is in maintenance.'
             if connection != 'online':
                 reason = 'Controls unavailable while the printer observation is offline or stale.'
-            capable_camera = bool(adapter and (cfg.get('camera') or cfg.get('ip') and item['type'] in ('klipper', 'snapmaker-u1', 'elegoo-cc')))
+            capable_camera = bool(adapter and (cfg.get('camera') or cfg.get('ip') and
+                                  (item['type'] in ('klipper', 'snapmaker-u1', 'elegoo-cc') or getattr(adapter,'browser_camera_supported',False))))
             status_key = (connection, state.get('state'), item['lifecycle'])
             previous = self.last_states.get(item['ci_id'])
             if previous != status_key:
@@ -347,8 +375,10 @@ class Dashboard:
                 self.last_states[item['ci_id']] = status_key
             cards.append(dict(item, technology='resin' if item['type'] in ('elegoo-resin', 'anycubic-p1') else 'filament',
                               endpoint=public_address(cfg.get('ip', '')), configured=bool(cfg),
-                              connection={'state': connection, 'observed_at': observed, 'stale': stale, 'age': age, 'message': message},
+                              connection={'state': connection, 'observed_at': observed, 'stale': stale, 'stale_after': threshold, 'age': age, 'message': message},
                               job={'state': state.get('state', 'unknown'), 'filename': state.get('filename') or '',
+                                   'observed_at': job_observed, 'age': job_age,
+                                   'updates': 'continuous delta stream' if continuous is True else 'source observations',
                                    'progress': number(state.get('progress')) if observed is not None else None, 'elapsed': number(state.get('elapsed')),
                                    'remaining': number(state.get('remaining')), 'layer': state.get('layer'),
                                    'total_layers': state.get('total_layers'), 'token': state.get('_job_token')},
@@ -357,7 +387,8 @@ class Dashboard:
                               capabilities={'monitoring': 'documented / physical qualification not asserted',
                                             'controls': bool(actions), 'actions': actions, 'control_reason': reason,
                                             'controls_enabled': bool(item.get('controls_enabled')),
-                                            'can_enable': bool(adapter and hasattr(adapter, 'perform_command') and not item.get('controls_enabled')),
+                                            'can_enable': bool(adapter and hasattr(adapter,'start_file') and not item.get('controls_enabled')),
+                                            'files': bool(adapter and hasattr(adapter,'list_print_files')),
                                             'toolpath': item['type'] in ('klipper', 'snapmaker-u1', 'bambu', 'elegoo-cc')},
                               native_url=('http://' + public_address(cfg.get('ip', '')) + '/') if item['type'] in ('klipper', 'snapmaker-u1', 'elegoo-cc') and cfg.get('ip') else None,
                               camera={'available': capable_camera, 'url': '/api/camera/%s' % item['id']}))

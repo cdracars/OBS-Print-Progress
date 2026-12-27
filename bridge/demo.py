@@ -2,16 +2,34 @@
 import time
 from .base import Adapter
 from .dashboard import Dashboard
+from .print_files import PrintFiles
 
 
 class SimulatedPrinter(Adapter):
+    def __init__(self,cfg):
+        super().__init__(cfg)
+        self.files=[{'path':'demo_cube.gcode','size':45678,'modified':time.time()},
+                    {'path':'bracket_PLA.gcode','size':98765,'modified':time.time()-3600}]
+
     def perform_command(self, action):
         self.update(state={'pause': 'paused', 'resume': 'printing', 'cancel': 'cancelled'}[action])
+
+    def list_print_files(self):return list(self.files)
+    def inspect_print_file(self,path):return {'plates':[],'expected_filename':path,'note':'Simulation only; no physical printer is contacted.'}
+    def upload_print_file(self,name,data):
+        from .print_files import safe_path
+        safe_path(name)
+        if '/' in name:raise ValueError('Choose a simple filename')
+        path='demo-upload-'+str(len(self.files))+'-'+name
+        self.files.append({'path':path,'size':len(data),'modified':time.time()})
+        return {'path':path}
+    def start_file(self,path,options):self.update(state='printing',filename=path,progress=0,elapsed=0,remaining=None)
 
 
 class DemoFleet:
     def __init__(self, path):
         self.dashboard = Dashboard(path)
+        self.print_files = PrintFiles(self.dashboard)
         entries = [('hos', 'Hoss', 'klipper', 'printing', 'enclosure_front_panel.gcode', .64, 219, 60),
                    ('sam', 'Sam', 'klipper', 'printing', 'gridfinity_drawer_set.gcode', .32, 210, 60),
                    ('pibeta', 'pibeta', 'klipper', 'standby', '', None, 24, 24),

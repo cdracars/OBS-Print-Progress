@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Starts the OBS Print Progress server and opens the setup page.
-# Keep this running while you stream. Ctrl+C to stop.
+# Starts the dashboard in the background and opens your browser.
 cd "$(dirname "$0")" || exit 1
 
 PYTHON_BIN=""
@@ -18,4 +17,4 @@ if [ -z "$PYTHON_BIN" ]; then
   exit 1
 fi
 
-exec "$PYTHON_BIN" server.py "$@"
+exec "$PYTHON_BIN" launch_dashboard.py "$@"

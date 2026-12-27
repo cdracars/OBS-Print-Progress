@@ -14,6 +14,7 @@ build/
 
 # Personal overlays (keep local)
 printers.json
+equipment-notes.json
 theme-custom.css
 # Python
 __pycache__/
@@ -25,3 +26,6 @@ dashboard.sqlite3*
 # Local simulation and test work directories
 printdesk-demo-*/
 dashboard-links.local.js
+dashboard-links.local.json
+.npm-cache/
+.runtime/

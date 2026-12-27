@@ -44,7 +44,7 @@ for (const p of [
     assert.ok(links.html(p).includes('no verified browser dashboard'));
 }
 assert.equal(links.destination({ id: 'hos', ip: 'http://printer-a.example/' }).name, 'Mainsail');
-const page = fs.readFileSync(path.join(__dirname, '../setup.html'), 'utf8');
+const page = fs.readFileSync(path.join(__dirname, '../setup-legacy.html'), 'utf8');
 assert.ok(page.indexOf('src="dashboard-links.js"') < page.indexOf('src="setup.js"'));
 assert.ok(page.includes('KlipperScreen is the interface on an attached display'));
 console.log('Dashboard links: five destinations, stale/unknown addresses and page integration passed.');
@@ -55,3 +55,5 @@ assert.equal(links.extraHtml(expected.map(([id,ip])=>({id,ip}))), '');
 
 assert.equal(links.destination({id:'pibeta',ip:'192.0.2.196'}),null, 'Reject a different verified printer address');
 assert.equal(links.destination({id:'lucee',ip:'192.0.2.92'}),null, 'Do not guess a CC Ethernet address');
+
+assert.ok(fs.readFileSync(path.join(__dirname, '../setup.html'), 'utf8').includes('/dashboard.html#connections'), 'Setup bookmarks enter the integrated dashboard');

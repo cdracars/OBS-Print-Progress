@@ -22,7 +22,7 @@ Works with **Klipper/Moonraker** printers (Voron, Sovol, RatRig, Creality with M
 
    - macOS/Linux: run `./linux-mac-server-start.sh`
 
-   The dashboard opens in your browser at `http://localhost:8000`. Keep the window open while you stream.
+   The dashboard opens in your browser, normally at `http://localhost:8786`. It runs in the background after the starter window closes. Starting it again reopens the same managed host. If that port belongs to another application, the launcher reports its selected local address.
 
 4. **Add your printer** through **Connections & setup**. It searches your network when it opens: click **Add** (or **Add all**) next to what it finds. Otherwise click **Add printer**, pick the type, type the IP, then **Test connection** and **Save**.
 
@@ -74,7 +74,17 @@ Printer settings live in `printers.json` next to the server. It's git-ignored an
 
 Server options: `python server.py --port 8001 --lan --no-browser --verbose`.
 
-## Dashboard implementation preview
+## Dashboard application
+
+The main dashboard uses React and TypeScript. Its compiled files are included in `web/`, so normal use still requires only Python. Printer connections, credentials, equipment history and checked commands stay in the Python host. Connections & setup now lives inside the dashboard; setup bookmarks open that view and classic tools remain at `/setup-legacy.html`. OBS overlays retain their existing routes; `/dashboard-legacy.html` keeps the earlier dashboard accessible.
+
+Use `python launch_dashboard.py status`, `stop`, or `restart` to manage the background host. Stop closes this dashboard host; it sends no stop command to printers. Private instance details and logs live in `.runtime/`. The managed launcher binds to this computer only. For phone access use the password-protected foreground `server.py --lan` instructions below; the launcher does not register a login task or expose the host publicly. Existing OBS sources must use the same port as the running host; `--port` selects it explicitly.
+
+One shared fleet connection validates incoming data and reconnects automatically. Host failures retain dated last-known jobs and counts, show one host issue, and disable commands. Camera elements and form edits survive normal status updates. Zero attention items appears green. Summary boxes reveal member printers on hover/focus and open clickable lists; zero counts have no preview. Camera previews remain on demand.
+
+For frontend development, use a current Node LTS release with `npm --prefix frontend ci`, then `npm --prefix frontend test` and `npm --prefix frontend run build`. The build updates `web/`; ship those assets with Python. Run `python -m unittest discover -s tests` and `node --test tests/*.test.js` for the existing server and OBS checks.
+
+## Dashboard features
 
 Open `/dashboard.html` for your configured fleet or `/dashboard.html?demo=1` for eight isolated simulated printers. The simulation opens no printer connections and its controls affect simulation only. Existing printers are enrolled into the equipment register without editing `printers.json`.
 
@@ -84,13 +94,23 @@ Open `/dashboard.html` for your configured fleet or `/dashboard.html?demo=1` for
 
 - Source observation timestamps distinguish fresh status from cached or unavailable data. Resin cards show vat/chamber readings rather than invented hotend/bed readings.
 
-- Klipper/U1, PrusaLink and SDCP adapters implement supervised pause/resume/cancel. Controls start disabled: record model/firmware and supervised-use evidence in Equipment, then explicitly enable them in printer details. They can be disabled there again. Bambu controls are not implemented.
+- Klipper/U1, PrusaLink and SDCP adapters implement pause/resume/cancel. Available actions follow fresh connection readings, equipment lifecycle and the current job; routine controls require no equipment paperwork or separate opt-in. Bambu pause/resume/cancel are not implemented; its file-start workflow is described below.
 
 - Commands check the current printer, job and freshness, persist before dispatch and never automatically retry uncertain delivery. Accepted is separate from confirmed. A connection target change revokes control permission. Prusa commands pin the vendor job ID; current-job-only protocols retain an unavoidable race between observation and dispatch and require supervision.
 
-- Passive HTTP JPEG/MJPEG previews share one source per printer, capped at four active sources. Hidden or offscreen dashboard previews stop. RTSP/RTSPS/FLV conversion and a resin camera helper are not implemented. Existing Bambu OBS camera handling remains separate.
+- Passive HTTP JPEG/MJPEG previews share one source per printer, capped at four active sources. Hidden or offscreen dashboard previews stop. RTSP/RTSPS/FLV conversion and a resin camera helper are not implemented. Supported A1/P1-family dashboard and OBS previews share the existing Bambu camera connection.
 
 - Photon P1 support is experimental, based on a pinned community protocol reference. Add it manually in setup, enable its LAN mode and release Photon Workshop first. The adapter yields after connection loss; reconnect/release is explicit in printer details. Actual firmware, handoff and camera behavior still need hardware qualification. It never automatically enables printer video.
+
+### Files and starting a print
+
+Use **Files & print** on a Klipper/Moonraker, U1 or Bambu card to browse stored sliced files, upload a sliced file, and review a single print start. Uploads are limited to 64 MiB, get unique names and never start automatically. Models such as STL need slicing first. The remaining printer families still use their native interface or slicer for dispatch.
+
+Starts require active equipment, explicitly enabled file printing, a fresh job check, the selected file, and operator confirmations for the printer/profile/material/nozzle and a clear bed. Enable file printing in printer details; existing linked model/firmware notes satisfy the equipment-notes check. Bambu accepts inspected sliced 3MF projects with explicit plate selection, optional bed leveling and a confirmed **external spool**; AMS and multi-material plates use Bambu Studio. A sliced printer-model mismatch is rejected. No physical print was started during development; first starts still need operator supervision.
+
+A start request is recorded before dispatch and is never automatically retried. The UI distinguishes accepted, confirmed, failed and unknown. An unresolved prior start blocks another start; inspect the machine and use **Review uncertain start** only when you can confirm that no print started. File selections expire after three minutes, and changed files, changed printer records, busy printers and changed jobs invalidate dispatch.
+
+Native controls now prefer reachable, explicitly recorded Ethernet endpoints. The host checks them in the background and falls back to the configured address; it does not guess Ethernet addresses or change printer connection settings. Private address records live in the ignored `dashboard-links.local.json`, keyed by printer alias with `address`, `ethernetAddress` and `name`. This checkout retains the earlier private JavaScript records for setup compatibility. The JSON records are required for host availability checks.
 
 ### Phone and LAN access
 

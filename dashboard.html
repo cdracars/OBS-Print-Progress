@@ -4,6 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light"><title>Print Desk · Workshop</title>
   <link rel="stylesheet" href="dashboard.css">
+  <link rel="icon" type="image/svg+xml" href="/web/favicon.svg">
 </head>
 <body>
   <a class="skip" href="#main">Skip to printers</a>
@@ -28,11 +29,12 @@
       <footer><span>PRINT DESK <span class="footer-dot">·</span> A LOCAL WORKSHOP</span><span id="fleetNote">Source times, not browser refreshes.</span></footer>
     </main>
   </div>
+  <dialog id="filesDialog" class="files-dialog" aria-label="Printer files and print confirmation"></dialog>
   <dialog id="detailDialog" class="detail-dialog"><div id="detailContent"></div></dialog>
   <dialog id="equipmentDialog"><form id="equipmentForm"><div class="dialog-top"><div><div class="eyebrow">EQUIPMENT RECORD</div><h2 id="equipmentTitle">Printer details</h2></div><button type="button" data-close="equipmentDialog" class="icon-button" aria-label="Close">×</button></div><input name="ci_id" type="hidden"><label id="classField">Record class<select name="class"><option value="host">Host computer</option><option value="camera">Camera</option><option value="printer">Planned printer</option><option value="deployment">Application deployment</option><option value="application">Business application</option><option value="business_service">Business service</option><option value="offering">Service offering</option><option value="technology_service">Technology management service</option></select></label><label>Display name<input name="name" required maxlength="120"></label><div class="form-row"><label>Owner<input name="owner" maxlength="120" placeholder="Not recorded"></label><label>Location<input name="location" maxlength="120" placeholder="Not recorded"></label></div><label>Lifecycle<select name="lifecycle"><option value="active">Active</option><option value="maintenance">Maintenance</option><option value="planned">Planned</option><option value="retired">Retired</option></select></label><label>Qualification or maintenance notes<textarea name="evidence" rows="3" maxlength="500" placeholder="Model, firmware, source and what was actually verified"></textarea></label><label>Add relationship<select name="relation_type"><option value="">No additional relationship</option><option value="controls">Controls (host → printer)</option><option value="observes">Observes (camera → printer)</option><option value="runs_on">Runs on (deployment → host)</option><option value="monitors">Monitors (deployment → printer)</option><option value="realized_by">Realized by (application → deployment)</option><option value="has_offering">Has offering (business service → offering)</option><option value="supports">Supports</option></select></label><label>Related item<select name="relation_target"><option value="">Choose an existing item</option></select></label><p class="muted">Renaming preserves the equipment identity and existing OBS address. Connection changes belong in setup.</p><div class="dialog-actions"><button type="button" data-close="equipmentDialog" class="button secondary">Cancel</button><button class="button primary">Save record</button></div></form></dialog>
   <dialog id="confirmDialog"><form method="dialog"><div class="eyebrow">CHECK THE TARGET</div><h2 id="confirmTitle">Confirm action</h2><p id="confirmMessage"></p><div class="dialog-actions"><button class="button secondary" value="cancel">Keep printing</button><button id="confirmAction" class="button danger" value="confirm">Confirm</button></div></form></dialog>
   <dialog id="loginDialog"><form id="loginForm"><div class="eyebrow">LOCAL WORKSHOP ACCESS</div><h2>Welcome to your desk.</h2><p>Enter the dashboard password configured on the host.</p><label>Password<input name="password" type="password" required autocomplete="current-password"></label><p id="loginError" role="alert"></p><button class="button primary">Sign in</button></form></dialog>
   <div id="toast" class="toast hidden" role="status"></div>
-  <script src="fleet-view.js"></script><script src="dashboard.js"></script>
+  <script src="fleet-view.js"></script><script src="print-files.js"></script><script src="dashboard.js"></script>
 </body>
 </html>

@@ -10,6 +10,13 @@
 
     function destination(printer) {
         const verified = Object.hasOwn(destinations, printer.id) ? destinations[printer.id] : null;
+        if (printer.native_url) {
+            try {
+                const selected=new URL(printer.native_url);
+                if (!['http:','https:'].includes(selected.protocol)||selected.username||selected.password) return null;
+                return {url:selected.href,name:verified?.name||'printer',checkedAt:'live',connection:printer.native_connection||'Configured address'};
+            } catch {return null;}
+        }
         if (!verified) return null;
         try {
             const raw = String(printer.ip || '').trim();
@@ -34,7 +41,7 @@
         const escape = value => String(value).replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));
         return `<div class="dashboard-nav">
             <a class="btn small" href="${escape(control.url)}" target="_blank" rel="noopener noreferrer">Open ${escape(control.name)} controls</a>
-            <span class="dashboard-check">${control.connection} · HTTP 200 checked ${control.checkedAt}; availability may change.</span>
+            <span class="dashboard-check">${control.connection} · ${control.checkedAt==='live'?'Preferred address; availability may change.':'HTTP 200 checked '+control.checkedAt+'; availability may change.'}</span>
         </div>`;
     }
 

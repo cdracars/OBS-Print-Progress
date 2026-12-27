@@ -8,10 +8,12 @@ import socket
 import threading
 import urllib.error
 import urllib.request
-from urllib.parse import urlsplit, urljoin
+import uuid
+from urllib.parse import urlsplit, urljoin, quote
 
 from .base import Adapter, describe_error, CommandRejected
 from .httputil import send_error_json, CLIENT_GONE
+from .print_files import safe_path, MAX_UPLOAD
 
 HOP_HEADERS = {'connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'proxy-connection', 'te', 'trailer'}
 
@@ -95,6 +97,49 @@ class MoonrakerAdapter(Adapter):
             raise CommandRejected('Moonraker rejected the action (HTTP %d)' % err.code)
 
     # ---------------- proxy ----------------
+
+    def list_print_files(self):
+        base = self.base or self.resolve_base()
+        with urllib.request.urlopen(base + '/server/files/list?root=gcodes', timeout=10) as response:
+            return json.load(response)['result']
+
+    def inspect_print_file(self, path):
+        safe_path(path)
+        return {'plates': [], 'expected_filename': path,
+                'note': 'Sliced G-code only. Confirm the printer, nozzle, material and profile before starting.'}
+
+    def upload_print_file(self, name, data):
+        safe_path(name)
+        if '/' in name or not data or len(data) > MAX_UPLOAD:
+            raise ValueError('Choose a file up to 64 MiB with a simple filename')
+        # Unique storage names avoid overwriting an existing job or operator file.
+        stored = 'printdesk-' + uuid.uuid4().hex[:12] + '-' + name
+        boundary = 'printdesk-' + uuid.uuid4().hex
+        body = b''
+        for key, value in (('root','gcodes'),('print','false')):
+            body += ('--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' % (boundary,key,value)).encode()
+        body += ('--%s\r\nContent-Disposition: form-data; name="file"; filename="%s"\r\nContent-Type: application/octet-stream\r\n\r\n' % (boundary,stored.replace('"','_'))).encode()
+        body += data + ('\r\n--%s--\r\n' % boundary).encode()
+        request = urllib.request.Request((self.base or self.resolve_base()) + '/server/files/upload', data=body,
+                                         headers={'Content-Type':'multipart/form-data; boundary='+boundary})
+        with urllib.request.urlopen(request, timeout=60) as response:
+            result = json.load(response)
+        if result.get('error'):
+            raise ValueError('Printer rejected the upload')
+        return {'path': stored}
+
+    def start_file(self, path, options):
+        safe_path(path)
+        url = (self.base or self.resolve_base()) + '/printer/print/start?filename=' + quote(path, safe='')
+        request = urllib.request.Request(url, data=b'', method='POST')
+        try:
+            with urllib.request.urlopen(request, timeout=8) as response:
+                result = json.load(response)
+            if result.get('error'):
+                raise CommandRejected('Moonraker rejected the print start')
+        except urllib.error.HTTPError as err:
+            code=err.code;err.close()
+            raise CommandRejected('Moonraker rejected the print start (HTTP %d)' % code)
 
     def handle(self, h, sub, query):
         if sub.startswith('/webcam'):

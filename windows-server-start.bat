@@ -2,8 +2,7 @@
 setlocal
 cd /d "%~dp0"
 
-rem Starts the OBS Print Progress server and opens the setup page in your browser.
-rem Keep this window open while you stream.
+rem Starts the dashboard in the background and opens your browser.
 
 set PY=
 where py >nul 2>&1 && set PY=py -3
@@ -21,5 +20,5 @@ if not defined PY (
     exit /b 1
 )
 
-%PY% server.py %*
+%PY% launch_dashboard.py %*
 if errorlevel 1 pause

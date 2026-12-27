@@ -121,7 +121,7 @@ export function ConnectionEditor({ connection, seed, name, session, onClose, onS
           {['klipper', 'snapmaker-u1'].includes(draft.type) && <label className="check-row"><input type="checkbox" checked={draft.direct} onChange={e => field('direct', e.target.checked)} />Connect directly from OBS (advanced; needs Moonraker CORS)</label>}
           {draft.type === 'bambu' && /X1|P2S|H2/i.test(draft.model) && <p className="muted">This model uses RTSPS. Configure it as an OBS Media Source; browser conversion is unavailable.</p>}
         </details>
-        <p className="muted">Saving an address, family or serial change reconnects this printer and disables supervised controls until you review them again.</p>
+        <p className="muted">Saving an address, family or serial change reconnects this printer and disables file printing until you review it again.</p>
       </fieldset>
       {testResult && <p role="status" className={testResult.ok ? 'connection-test-ok' : 'attention-note'}>{testResult.message}</p>}<InlineError>{error}</InlineError>
       <div className="dialog-actions">{onRemove && <Button variant="danger" disabled={busy || !connected} onClick={onRemove}>Remove connection</Button>}<Button disabled={busy} onClick={onClose}>Cancel</Button><Button disabled={busy || !connected} onClick={async event => {

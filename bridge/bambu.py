@@ -24,9 +24,15 @@ import struct
 import threading
 import time
 import zipfile
+import hashlib
+import uuid
+import datetime
+from contextlib import contextmanager
+from urllib.parse import quote
 
 from . import mqtt
-from .base import Adapter, deep_merge
+from .base import Adapter, deep_merge, CommandRejected, wait_until
+from .print_files import safe_path, MAX_UPLOAD
 from .facade import estimate_elapsed
 from .httputil import recv_exact, start_mjpeg, write_mjpeg_frame, send_error_json, CLIENT_GONE
 
@@ -196,6 +202,20 @@ class BambuAdapter(Adapter):
         self.model = cfg.get('model') or ''
         self.report = {}
         self.camera = CameraHub(self)
+        self._mqtt_socket = None
+        self.mqtt_send_lock, self.ack_lock = threading.Lock(), threading.Lock()
+        self.command_waiters = {}
+        self.state['_delta_stream_valid'] = False
+
+    @property
+    def browser_camera_supported(self):
+        model=(self.model or '').upper()
+        return any(value in model for value in ('A1','P1','N1','N2S','C11','C12'))
+
+    def set_offline(self, message):
+        super().set_offline(message)
+        with self.lock:
+            self.state['_delta_stream_valid'] = False
 
     def run(self):
         if not self.serial or not self.code:
@@ -207,12 +227,16 @@ class BambuAdapter(Adapter):
         try:
             self._session(sock)
         finally:
+            if self._mqtt_socket is sock:
+                self._mqtt_socket = None
             try:
                 sock.close()
             except OSError:
                 pass
 
     def _session(self, sock):
+        with self.lock:
+            self.state['_delta_stream_valid'] = False
         rx = lambda n: recv_exact(sock, n)
         sock.sendall(mqtt.connect_packet('obs-print-progress-%d' % int(time.time()), 'bblp', self.code, keepalive=60))
         ptype, _, body = mqtt.read_packet(rx)
@@ -224,13 +248,15 @@ class BambuAdapter(Adapter):
         sock.sendall(mqtt.publish_packet('device/%s/request' % self.serial, json.dumps(
             {'pushing': {'sequence_id': '0', 'command': 'pushall', 'version': 1, 'push_target': 1}})))
         self.update(online=True, message='Connected, waiting for status...')
+        self._mqtt_socket = sock
         sock.settimeout(1.0)
         last_ping = time.time()
         got_report = False
         connected_at = time.time()
         while not self.stop_event.is_set():
             if time.time() - last_ping > 30:
-                sock.sendall(mqtt.PINGREQ_PACKET)
+                with self.mqtt_send_lock:
+                    sock.sendall(mqtt.PINGREQ_PACKET)
                 last_ping = time.time()
             if not got_report and time.time() - connected_at > 15:
                 raise ConnectionError('Connected but no status received. Check the serial number.')
@@ -250,11 +276,176 @@ class BambuAdapter(Adapter):
         sock.sendall(mqtt.DISCONNECT_PACKET)
 
     def on_report(self, delta):
+        with self.ack_lock:
+            waiter = self.command_waiters.get((str(delta.get('sequence_id')), delta.get('command')))
+            if waiter and 'result' in delta:
+                waiter['result'] = str(delta['result']).lower()
+                waiter['event'].set()
+        status_heartbeat = delta.get('command')=='push_status' and 'result' not in delta
+        if not status_heartbeat and not any(k in delta for k in ('gcode_state','mc_percent','nozzle_temper','bed_temper','layer_num','gcode_file','subtask_name','wifi_signal')):
+            return  # A command ACK is not a fresh measurement.
         with self.lock:
             deep_merge(self.report, delta)
             self.state.update(normalize_report(self.report, self.model))
+            if any(k in delta for k in ('gcode_state','mc_percent','layer_num','gcode_file','subtask_name')):
+                self.state['_job_observed_at'] = time.time()
+            if 'gcode_state' in delta and any(k in delta for k in ('mc_percent','subtask_name','gcode_file')):
+                self.state['_delta_stream_valid'] = True
+            self.state['_job_id'] = (self.report.get('task_id'), self.report.get('subtask_id'))
             self._track_job()
             self.observed_at = time.time()
+
+    @contextmanager
+    def print_ftp(self):
+        ftp = ImplicitFTPS(context=tls_context(), timeout=20)
+        try:
+            ftp.connect(self.ip, self.FTP_PORT)
+            ftp.login('bblp', self.code)
+            ftp.prot_p()
+            yield ftp
+        finally:
+            try: ftp.quit()
+            except Exception: ftp.close()
+
+    def list_print_files(self):
+        result=[]
+        with self.print_ftp() as ftp:
+            for folder in ('/', '/cache', '/model'):
+                try:
+                    rows=list(ftp.mlsd(folder))[:2000]
+                except ftplib.all_errors:
+                    try:
+                        rows=[]
+                        for name in ftp.nlst(folder)[:2000]:
+                            if not name.lower().endswith('.3mf'):continue
+                            absolute=folder.rstrip('/')+'/'+name.rsplit('/',1)[-1]
+                            try:rows.append((name,{'type':'file','size':ftp.size(absolute) or 0}))
+                            except ftplib.all_errors:continue
+                    except ftplib.all_errors:
+                        continue
+                for name, facts in rows:
+                    if facts.get('type') != 'file' or not name.lower().endswith('.3mf'):
+                        continue
+                    path=(folder.rstrip('/')+'/'+name.rsplit('/',1)[-1]).lstrip('/')
+                    modified=0
+                    try:
+                        modified=datetime.datetime.strptime(facts.get('modify','')[:14],'%Y%m%d%H%M%S').replace(tzinfo=datetime.timezone.utc).timestamp()
+                    except ValueError:pass
+                    result.append({'path':path,'size':int(facts.get('size') or 0),'modified':modified})
+        return result
+
+    def read_print_archive(self,path):
+        safe_path(path,('.3mf',))
+        if '/' in path and not path.startswith(('cache/','model/')):
+            raise ValueError('Choose a project from the SD card root, model or cache')
+        data=io.BytesIO()
+        def chunk(value):
+            if data.tell()+len(value)>MAX_UPLOAD:
+                raise ValueError('Project exceeds the 64 MiB inspection limit')
+            data.write(value)
+        with self.print_ftp() as ftp:
+            ftp.retrbinary('RETR /'+path,chunk)
+        return data.getvalue()
+
+    def archive_details(self,data,path):
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                infos=archive.infolist()
+                if len(infos)>2000 or sum(i.file_size for i in infos)>512*1024*1024:
+                    raise ValueError('Project contents exceed the inspection limit')
+                plates=sorted(int(m.group(1)) for item in infos for m in [re.fullmatch(r'Metadata/plate_(\d+)\.gcode',item.filename)] if m)
+                if not plates:
+                    raise ValueError('This is an unsliced model. Export a sliced G-code 3MF from Bambu Studio first')
+                settings={}
+                if 'Metadata/project_settings.config' in archive.namelist():
+                    info=archive.getinfo('Metadata/project_settings.config')
+                    if info.file_size>2*1024*1024:raise ValueError('Project settings exceed limit')
+                    settings=json.loads(archive.read(info))
+                model=str(settings.get('printer_model') or '')
+                types=settings.get('filament_type') or []
+                if isinstance(types,str): types=[types]
+                per_plate={}
+                for plate in plates:
+                    name='Metadata/plate_%d.json'%plate
+                    count=len(types)
+                    if name in archive.namelist() and archive.getinfo(name).file_size<=2*1024*1024:
+                        plate_data=json.loads(archive.read(name))
+                        if isinstance(plate_data,dict) and isinstance(plate_data.get('filaments'),list):
+                            count=len(plate_data['filaments'])
+                    per_plate[str(plate)]=count
+        except (zipfile.BadZipFile,json.JSONDecodeError,UnicodeDecodeError,KeyError,TypeError) as err:
+            raise ValueError('Could not inspect this sliced Bambu project') from err
+        expected=path.rsplit('/',1)[-1]
+        for suffix in ('.gcode.3mf','.3mf'):
+            if expected.lower().endswith(suffix):expected=expected[:-len(suffix)];break
+        return {'plates':plates,'model':model,'filament_types':types,'plate_filaments':per_plate,
+                'digest':hashlib.sha256(data).hexdigest(),'expected_filename':expected+'.gcode',
+                'bambu':True,'note':'External spool only. AMS/multi-material jobs must use Bambu Studio. Verify the sliced printer/nozzle/material profile.'}
+
+    def inspect_print_file(self,path):
+        return self.archive_details(self.read_print_archive(path),path)
+
+    def upload_print_file(self,name,data):
+        safe_path(name,('.gcode.3mf',))
+        if '/' in name or not data or len(data)>MAX_UPLOAD:
+            raise ValueError('Choose a sliced G-code 3MF up to 64 MiB')
+        self.archive_details(data,name)
+        stored='printdesk-'+uuid.uuid4().hex[:12]+'-'+name
+        with self.print_ftp() as ftp:
+            ftp.storbinary('STOR /'+stored,io.BytesIO(data))
+        return {'path':stored}
+
+    def validate_start_options(self,path,details,options):
+        if not isinstance(options,dict) or set(options)-{'plate','external_spool','bed_leveling'}:
+            raise ValueError('Unsupported Bambu print options')
+        plate=options.get('plate')
+        if type(plate) is not int or plate not in details['plates'] or options.get('external_spool') is not True:
+            raise ValueError('Choose a sliced plate and explicitly confirm the external spool')
+        if type(options.get('bed_leveling')) is not bool:
+            raise ValueError('Choose whether to level the bed before printing')
+        if details['plate_filaments'].get(str(plate),0)>1:
+            raise ValueError('Use Bambu Studio for AMS or multi-material plates')
+        compact=lambda value: re.sub(r'[^a-z0-9]','',value.lower().replace('bambu lab',''))
+        model=details.get('model') or ''
+        if model and compact(self.model) != compact(model):
+            raise ValueError('The sliced printer model does not match this printer')
+        if self.inspect_print_file(path)['digest']!=details['digest']:
+            raise ValueError('The project contents changed. Choose the file again')
+
+    def _send_print(self,command,**fields):
+        sequence=str(uuid.uuid4().int % 2**31)
+        waiter={'event':threading.Event(),'result':None}
+        key=(sequence,command)
+        with self.ack_lock:self.command_waiters[key]=waiter
+        try:
+            with self.mqtt_send_lock:
+                if not self._mqtt_socket:raise ConnectionError('Bambu local connection is unavailable')
+                self._mqtt_socket.sendall(mqtt.publish_packet('device/%s/request'%self.serial,json.dumps(
+                    {'print':dict(fields,sequence_id=sequence,command=command)})))
+            if not waiter['event'].wait(5):raise TimeoutError('No correlated Bambu response')
+            if waiter['result']!='success':raise CommandRejected('Bambu rejected the operation')
+        finally:
+            with self.ack_lock:self.command_waiters.pop(key,None)
+
+    def refresh_for_command(self):
+        previous=self.snapshot().get('_job_observed_at') or 0
+        with self.mqtt_send_lock:
+            if not self._mqtt_socket:raise ConnectionError('Bambu local connection is unavailable')
+            self._mqtt_socket.sendall(mqtt.publish_packet('device/%s/request'%self.serial,json.dumps(
+                {'pushing':{'sequence_id':'0','command':'pushall','version':1,'push_target':1}})))
+        if not wait_until(lambda:(self.snapshot().get('_job_observed_at') or 0)>previous,5):
+            raise ValueError('No fresh job report. Inspect the printer before starting')
+
+    def start_file(self,path,options):
+        safe_path(path,('.3mf',))
+        name=path.rsplit('/',1)[-1]
+        for suffix in ('.gcode.3mf','.3mf'):
+            if name.lower().endswith(suffix):name=name[:-len(suffix)];break
+        self._send_print('project_file',param='Metadata/plate_%d.gcode'%options['plate'],
+                         project_id='0',profile_id='0',task_id='0',subtask_id='0',subtask_name=name,
+                         url='ftp:///'+quote(path,safe='/'),md5='',timelapse=False,bed_type='auto',
+                         bed_levelling=options['bed_leveling'],flow_cali=False,vibration_cali=False,
+                         layer_inspect=False,ams_mapping=[],use_ams=False)
 
     # ---------------- G-code via FTPS ----------------
 
@@ -336,6 +527,7 @@ class CameraHub:
             self.viewers += 1
             if self.thread is None or not self.thread.is_alive():
                 self.error = None
+                self.frame, self.seq = None, 0
                 self.thread = threading.Thread(target=self._run, daemon=True)
                 self.thread.start()
         try:
