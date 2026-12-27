@@ -389,8 +389,10 @@ class Dashboard:
                                             'controls_enabled': bool(item.get('controls_enabled')),
                                             'can_enable': bool(adapter and hasattr(adapter,'start_file') and not item.get('controls_enabled')),
                                             'files': bool(adapter and hasattr(adapter,'list_print_files')),
+                                            'chamber': bool(state.get('_chamber_supported') or state.get('chamber') is not None),
                                             'toolpath': item['type'] in ('klipper', 'snapmaker-u1', 'bambu', 'elegoo-cc')},
                               native_url=('http://' + public_address(cfg.get('ip', '')) + '/') if item['type'] in ('klipper', 'snapmaker-u1', 'elegoo-cc') and cfg.get('ip') else None,
-                              camera={'available': capable_camera, 'url': '/api/camera/%s' % item['id']}))
+                              camera={'available': capable_camera, 'url': '/api/camera/%s' % item['id'],
+                                      'snapshot_url': '/api/camera/%s/snapshot' % item['id'] if adapter and hasattr(adapter, 'camera_snapshot_url') else None}))
         self.reconcile_commands(cards)
         return {'printers': cards, 'equipment': self.items(), 'generated_at': now, 'mode': 'live', 'version': 1}

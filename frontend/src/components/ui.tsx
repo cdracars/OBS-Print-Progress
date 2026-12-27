@@ -8,7 +8,11 @@ export function PrinterSymbol() {
 }
 export function Dialog({ title, eyebrow, onClose, children, wide = false, busy = false }: PropsWithChildren<{ title: string; eyebrow?: string; onClose: () => void; wide?: boolean; busy?: boolean }>) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { ref.current?.showModal(); }, []);
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    ref.current?.showModal();
+    return () => { if (opener?.isConnected) opener.focus({ preventScroll: true }); };
+  }, []);
   return <dialog ref={ref} className={wide ? 'dialog wide-dialog' : 'dialog'} aria-label={title} onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
     <div className="dialog-heading"><div>{eyebrow && <div className="eyebrow">{eyebrow}</div>}<h2>{title}</h2></div><button type="button" className="icon-button" disabled={busy} onClick={onClose} aria-label={`Close ${title}`}>×</button></div>
     {children}

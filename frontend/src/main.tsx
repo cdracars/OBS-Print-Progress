@@ -5,6 +5,7 @@ import { DashboardApi } from './api';
 import { FleetClient } from './fleet-client';
 import { DisplayBoundary } from './components/ui';
 import './styles.css';
+import './readability.css';
 
 const api = new DashboardApi(new URLSearchParams(window.location.search).get('demo') === '1');
 const client = new FleetClient(signal => api.fleet(signal));

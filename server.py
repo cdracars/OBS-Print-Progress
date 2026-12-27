@@ -272,6 +272,8 @@ class Handler(BaseHTTPRequestHandler):
             manager = getattr(self.server, 'native_links', None)
             links = manager.snapshot(configs) if manager and 'demo=1' not in query.split('&') else {}
             for card in payload['printers']:
+                if 'demo=1' in query.split('&'):
+                    card['camera'].update(available=True, snapshot_url='/api/camera/%s/snapshot' % card['id'])
                 native = links.get(card['id'])
                 if native:
                     card['native_url'], card['native_connection'] = native['url'], native['connection']
@@ -328,9 +330,17 @@ class Handler(BaseHTTPRequestHandler):
             ad.handoff(self.read_json().get('release') is True)
             return send_json(self, {'updated': True})
         if route.startswith('camera/') and self.command == 'GET':
-            ad = adapters.get(route[len('camera/'):])
+            camera_id, _, operation = route[len('camera/'):].partition('/')
+            ad = adapters.get(camera_id)
             if not ad:
                 return send_error_json(self, 404, 'Camera not configured')
+            if operation == 'snapshot':
+                if 'demo=1' in query.split('&'):
+                    return send_bytes(self, b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#e6ede8"/><g fill="none" stroke="#456759" stroke-width="5"><path d="M170 290V65h300v225M150 295h340M170 110h300M320 110v55m-20 0h40v30h-40zM245 265h150l-28-48h-94z"/></g><text x="320" y="335" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#294438">Simulated camera preview</text></svg>', 'image/svg+xml')
+                pool = getattr(self.server, 'cameras', None)
+                return pool.snapshot(self, ad) if pool else send_error_json(self, 404, 'Camera unavailable')
+            if operation:
+                return send_error_json(self, 404, 'Unknown camera operation')
             if ad.kind=='bambu' and getattr(ad,'browser_camera_supported',False) and not ad.cfg.get('camera'):
                 return ad.serve_camera(self)
             pool = getattr(self.server, 'cameras', None)

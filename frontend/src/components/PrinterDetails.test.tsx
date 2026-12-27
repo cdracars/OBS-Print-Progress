@@ -26,9 +26,10 @@ it('resumes a paused job directly with existing equipment notes and no enable st
   const client = new FleetClient(async () => fleet); await client.refresh();
   render(<App api={api} client={client} />);
   await userEvent.click(screen.getByRole('button', { name: 'Test printer' }));
-  expect(screen.getByText('Fixture printer')).toBeTruthy();
+  expect(screen.getAllByText('Fixture printer')[0]).toBeTruthy();
   expect(screen.getByText('Klipper')).toBeTruthy();
-  expect((screen.getByRole('button', { name: 'Pause' }) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+  await userEvent.click(screen.getByText('Printer information & settings'));
   await userEvent.click(screen.getByRole('button', { name: 'Resume' }));
   await waitFor(() => expect(writes).toHaveLength(1));
   expect(writes[0].body).toMatchObject({ id: 'printer', ci_id: 'ci-printer', job_token: 'job-1', action: 'resume' });

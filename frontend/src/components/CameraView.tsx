@@ -1,27 +1,38 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Printer } from '../model';
 import { usePageVisible } from '../hooks';
-import { PrinterSymbol } from './ui';
 
 export function CameraView({ printer, hostAvailable, demo, suspended = false }: { printer: Printer; hostAvailable: boolean; demo: boolean; suspended?: boolean }) {
-  const [requested, setRequested] = useState(false), [loaded, setLoaded] = useState(false), [error, setError] = useState(false);
-  const [onScreen, setOnScreen] = useState(true);
+  const [live, setLive] = useState(false), [failed, setFailed] = useState(false), [received, setReceived] = useState<number | null>(null);
+  const [tick, setTick] = useState(Date.now), [onScreen, setOnScreen] = useState(true);
   const container = useRef<HTMLDivElement>(null);
   const visible = usePageVisible();
-  const active = requested && hostAvailable && visible && onScreen && !suspended;
+  const active = hostAvailable && visible && onScreen && !suspended;
+  const snapshot = printer.camera.snapshot_url || (demo ? printer.camera.url + '/snapshot' : null);
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined' || !container.current) return;
-    const observer = new IntersectionObserver(entries => setOnScreen(entries[0]?.isIntersecting ?? true), { rootMargin: '200px' });
+    const observer = new IntersectionObserver(entries => setOnScreen(entries[0]?.isIntersecting ?? true), { rootMargin: '100px' });
     observer.observe(container.current); return () => observer.disconnect();
   }, []);
-  useEffect(() => { if (!active) setLoaded(false); }, [active]);
-  if (!printer.camera.available) return <div className="camera-unavailable"><PrinterSymbol /><span>Camera not available for this printer</span></div>;
-  const url = printer.camera.url + (demo ? '?demo=1' : '');
-  return <div className={`camera-view ${requested ? 'camera-open' : ''}`} ref={container}>
-    {requested ? <>
-      <img src={active ? url : undefined} hidden={!active} alt={`${printer.name} camera`} onLoad={() => setLoaded(true)} onError={() => { setRequested(false); setError(true); }} />
-      {(!active || !loaded) && <span className="camera-message" role="status">{!hostAvailable ? 'Preview paused · host disconnected' : !active ? 'Preview paused' : 'Connecting to camera…'}</span>}
-      <button className="camera-close" onClick={() => setRequested(false)} type="button">Close camera</button>
-    </> : <><PrinterSymbol /><span>{error ? 'Camera unavailable. Printer status is separate.' : 'A closer look, when you need it.'}</span><button type="button" disabled={!hostAvailable} onClick={() => { setError(false); setLoaded(false); setRequested(true); }}>{error ? 'Retry camera' : 'Open camera'}</button></>}
+  useEffect(() => {
+    if (!active || live || !snapshot || !printer.camera.available) return;
+    setTick(Date.now());
+    const timer = setInterval(() => setTick(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, [active, live, snapshot, printer.camera.available]);
+  if (!printer.camera.available) return null;
+  const query = demo ? '?demo=1&' : '?';
+  return <div ref={container} className={'camera-view ' + (live || snapshot && !failed ? 'camera-open' : 'camera-compact')}>
+    {live ? <>
+      <img src={active ? printer.camera.url + (demo ? '?demo=1' : '') : undefined} hidden={!active} alt={printer.name + ' camera'} onError={() => { setLive(false); setFailed(true); }} />
+      {!active && <span className="camera-message">Live video paused while hidden or disconnected.</span>}
+      <div className="camera-caption"><span>Live video</span><button type="button" onClick={() => { setLive(false); setFailed(false); }}>Close camera</button></div>
+    </> : <>
+      {snapshot && !failed && <img src={hostAvailable && (active || received !== null) ? snapshot + query + 't=' + tick : undefined} alt={printer.name + ' snapshot'} onLoad={() => { setReceived(Date.now()); setFailed(false); }} onError={() => setFailed(true)} />}
+      <div className="camera-caption"><span>{failed ? 'Snapshot unavailable' : snapshot ? received ? 'Snapshot received ' + new Date(received).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + (!active ? ' · updates paused' : '') : 'Loading snapshot…' : 'Camera preview'}</span><div>
+        {snapshot && <button type="button" disabled={!active} onClick={() => { setFailed(false); setTick(Date.now()); }}>Refresh image</button>}
+        <button type="button" disabled={!active} onClick={() => { setFailed(false); setLive(true); }}>Open camera</button>
+      </div></div>
+    </>}
   </div>;
 }

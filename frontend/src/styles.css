@@ -45,13 +45,13 @@ h3{
   font-size:17px;
   margin-bottom:8px}
 small{
-  font-size:12px;
+  font-size:14px;
   color:var(--muted)}
 .muted{
   color:var(--muted);
   font-size:14px}
 .eyebrow,.overline{
-  font-size:10px;
+  font-size:14px;
   letter-spacing:1.6px;
   color:var(--muted);
   font-weight:600}
@@ -81,7 +81,7 @@ small{
 .brand small{
   display:block;
   letter-spacing:1.4px;
-  font-size:8px;
+  font-size:14px;
   color:#9db3a8;
   margin-top:3px}
 .brand-mark{
@@ -98,10 +98,10 @@ small{
   border-radius:9px;
   margin:34px 0 25px;
   padding:14px 12px;
-  font-size:13px}
+  font-size:14px}
 .workspace small{
   display:block;
-  font-size:10px;
+  font-size:14px;
   color:#a9b8af}
 .workspace i,.host-status i{
   width:7px;
@@ -122,7 +122,7 @@ small{
   color:#c6d2ca;
   padding:13px 12px;
   border-radius:7px;
-  font-size:13px}
+  font-size:14px}
 .sidebar nav button.selected{
   background:#36544b;
   color:white}
@@ -133,13 +133,13 @@ small{
   width:22px}
 .nav-count{
   margin-left:auto;
-  font-size:11px;
+  font-size:14px;
   background:#587268;
   border-radius:4px;
   padding:1px 6px}
 .sidebar-bottom{
   margin-top:auto;
-  font-size:12px}
+  font-size:14px}
 .sidebar-bottom>a{
   display:block;
   padding:20px 0;
@@ -148,7 +148,7 @@ small{
 .sidebar-bottom>small{
   display:block;
   margin-top:30px;
-  font-size:9px;
+  font-size:14px;
   letter-spacing:1.5px;
   color:#9eb0a5}
 .sidebar-bottom>small span{
@@ -163,7 +163,7 @@ small{
   align-items:center;
   justify-content:space-between;
   padding:0 34px;
-  font-size:11px;
+  font-size:14px;
   letter-spacing:1px;
   background:#fafaf6}
 .topbar b{
@@ -208,7 +208,7 @@ main{
   padding:10px 14px;
   border-radius:6px;
   text-decoration:none;
-  font-size:12px;
+  font-size:14px;
   line-height:1.4;
   white-space:nowrap;
   min-height:38px}
@@ -239,7 +239,7 @@ main{
   min-height:146px;
   color:inherit}
 .metric>span{
-  font-size:12px;
+  font-size:14px;
   color:var(--muted)}
 .metric>div{
   display:flex;
@@ -252,16 +252,16 @@ main{
   line-height:1.15;
   letter-spacing:-1px}
 .metric small{
-  font-size:11px}
+  font-size:14px}
 .metric-printing{
   background:#e8eee2;
   border-color:#d4dfca}
 .attention-metric p{
-  font-size:11px;
+  font-size:14px;
   line-height:1.5;
   margin:10px 0 4px}
 .attention-metric>b{
-  font-size:11px;
+  font-size:14px;
   font-weight:500}
 .all-clear strong,.all-clear>b{
   color:#42705b}
@@ -285,7 +285,7 @@ main{
   border:0;
   background:none;
   padding:8px 11px;
-  font-size:11px;
+  font-size:14px;
   color:#576e64;
   border-radius:5px;
   min-height:34px}
@@ -300,7 +300,7 @@ main{
 .view-tools input{
   width:170px}
 .view-tools input,.view-tools select{
-  font-size:12px;
+  font-size:14px;
   padding:9px 11px;
   min-height:38px}
 .printer-grid{
@@ -346,14 +346,14 @@ main{
   overflow-wrap:anywhere}
 .printer-title>span{
   display:block;
-  font-size:11px;
+  font-size:14px;
   color:var(--muted);
   margin-top:5px}
 .badge{
   border-radius:4px;
   display:inline-block;
   padding:5px 8px;
-  font-size:10px;
+  font-size:14px;
   white-space:nowrap;
   background:#eef1eb;
   color:#5e7166}
@@ -379,7 +379,7 @@ main{
   flex-direction:column;
   gap:9px;
   color:#7b9181;
-  font-size:11px;
+  font-size:14px;
   overflow:hidden}
 .camera-view>svg{
   width:44px;
@@ -388,7 +388,7 @@ main{
 .camera-view>button:not(.camera-close){
   background:none;
   border:0;
-  font-size:12px;
+  font-size:14px;
   text-decoration:underline;
   color:#46664f;
   padding:4px}
@@ -414,7 +414,7 @@ main{
   border:1px solid #ffffff40;
   border-radius:4px;
   padding:5px 9px;
-  font-size:10px}
+  font-size:14px}
 .camera-unavailable{
   margin:0 18px;
   padding:8px 0;
@@ -422,7 +422,7 @@ main{
   align-items:center;
   gap:8px;
   color:var(--muted);
-  font-size:11px;
+  font-size:14px;
   border-block:1px solid #edf1e8}
 .camera-unavailable svg{
   width:22px;
@@ -430,7 +430,7 @@ main{
 .job-block{
   padding:20px 18px 16px}
 .job-name{
-  font-size:13px;
+  font-size:14px;
   display:block;
   white-space:nowrap;
   overflow:hidden;
@@ -442,7 +442,7 @@ main{
   justify-content:space-between;
   align-items:center;
   margin:18px 0 8px;
-  font-size:11px;
+  font-size:14px;
   color:var(--muted)}
 .progress-description b{
   font-size:14px;
@@ -465,10 +465,10 @@ main{
   display:flex;
   justify-content:space-between;
   gap:8px;
-  font-size:9px;
+  font-size:14px;
   color:var(--muted)}
 .card-readings b{
-  font-size:10px;
+  font-size:14px;
   font-weight:500;
   color:#294738}
 .card-tools{
@@ -479,9 +479,9 @@ main{
   gap:8px;
   min-height:50px}
 .card-tools>a{
-  font-size:12px}
+  font-size:14px}
 .card-tools .button{
-  font-size:11px;
+  font-size:14px;
   padding:7px 10px;
   min-height:33px}
 .card-footer{
@@ -491,7 +491,7 @@ main{
   display:flex;
   justify-content:space-between;
   align-items:center;
-  font-size:10px;
+  font-size:14px;
   gap:8px}
 .source-age:before{
   content:'';
@@ -506,7 +506,7 @@ main{
 .text-button{
   background:none;
   border:0;
-  font-size:11px;
+  font-size:14px;
   color:#3e6450;
   padding:0}
 .last-known .progress-track>span{
@@ -521,7 +521,7 @@ footer{
   border-top:1px solid var(--line);
   margin-top:38px;
   padding-top:20px;
-  font-size:9px;
+  font-size:14px;
   letter-spacing:1px;
   color:#829080}
 .host-banner,.demo-banner{
@@ -536,17 +536,17 @@ footer{
   margin-bottom:24px}
 .host-banner p{
   margin:5px 0 0;
-  font-size:13px;
+  font-size:14px;
   max-width:900px}
 .demo-banner{
   background:#e7eee2;
   border-color:#cddbc5;
-  font-size:12px}
+  font-size:14px}
 .demo-banner b{
-  font-size:10px;
+  font-size:14px;
   letter-spacing:1.3px}
 .snapshot-note{
-  font-size:12px;
+  font-size:14px;
   color:var(--muted)}
 .section-heading{
   margin:28px 0 24px}
@@ -579,12 +579,12 @@ footer{
   flex:1;
   margin:0}
 .equipment-row dt{
-  font-size:11px;
+  font-size:14px;
   color:var(--muted)}
 dd{
   margin:0}
 .equipment-row dd{
-  font-size:13px;
+  font-size:14px;
   margin-top:4px}
 .activity-panel{
   margin-top:35px}
@@ -593,11 +593,11 @@ dd{
   grid-template-columns:180px 1fr;
   border-top:1px solid var(--line);
   padding:14px 0;
-  font-size:13px;
+  font-size:14px;
   gap:20px}
 .timeline time{
   color:var(--muted);
-  font-size:12px}
+  font-size:14px}
 .service-reference{
   display:flex;
   align-items:center;
@@ -613,7 +613,7 @@ dd{
 .service-reference small,.service-reference strong{
   display:block}
 .service-reference small{
-  font-size:9px;
+  font-size:14px;
   letter-spacing:1.2px;
   margin-bottom:6px}
 .relationship-card>span{
@@ -623,7 +623,7 @@ dd{
   min-width:0}
 .obs-row input{
   width:100%;
-  font-size:12px}
+  font-size:14px}
 .empty-state{
   padding:55px 25px;
   text-align:center;
@@ -706,7 +706,7 @@ dd{
   display:grid;
   grid-template-columns:auto 1fr;
   gap:7px 12px;
-  font-size:12px}
+  font-size:14px}
 .detail-facts dt{
   color:var(--muted)}
 .detail-links,.command-bar{
@@ -715,7 +715,7 @@ dd{
   flex-wrap:wrap;
   align-items:center}
 .detail-links a{
-  font-size:12px}
+  font-size:14px}
 .command-bar{
   margin:18px 0}
 .attention-note{
@@ -723,7 +723,7 @@ dd{
   color:#99602c;
   border-radius:6px;
   padding:12px;
-  font-size:13px;
+  font-size:14px;
   margin-top:14px}
 .inline-error{
   background:#fff0e9;
@@ -731,13 +731,13 @@ dd{
   border:1px solid #f1d2c3;
   border-radius:6px;
   padding:12px;
-  font-size:13px;
+  font-size:14px;
   margin:14px 0}
 .dialog label{
   display:flex;
   flex-direction:column;
   gap:6px;
-  font-size:13px;
+  font-size:14px;
   margin-bottom:16px}
 input,select,textarea{
   background:#fcfdf9;
@@ -783,7 +783,7 @@ textarea{
   font-weight:500;
   overflow-wrap:anywhere}
 .file-selection small{
-  font-size:9px;
+  font-size:14px;
   letter-spacing:1px}
 .file-toolbar{
   display:flex;
@@ -817,7 +817,7 @@ textarea{
 .file-row>div{
   min-width:0}
 .file-row strong{
-  font-size:13px;
+  font-size:14px;
   font-weight:500;
   display:block;
   overflow-wrap:anywhere}
@@ -829,7 +829,7 @@ textarea{
   padding:12px;
   border-radius:6px;
   margin:16px 0;
-  font-size:13px}
+  font-size:14px}
 .command-outcome strong,.command-outcome span{
   display:block}
 .command-outcome strong{
@@ -844,7 +844,7 @@ textarea{
   gap:15px;
   justify-content:space-between;
   margin-bottom:10px;
-  font-size:13px}
+  font-size:14px}
 .toast{
   position:fixed;
   bottom:25px;
@@ -897,7 +897,7 @@ main{
 .metric>div{
   gap:7px}
 .metric small{
-  font-size:10px}
+  font-size:14px}
 .page-heading{
   align-items:flex-start}
 .printer-grid{
@@ -925,14 +925,14 @@ main{
 .sidebar nav button{
   white-space:nowrap;
   padding:8px 10px;
-  font-size:12px}
+  font-size:14px}
 .sidebar nav button>span{
   display:none}
 .app-shell{
   margin:0}
 .topbar{
   height:48px;
-  font-size:10px}
+  font-size:14px}
 .summary{
   grid-template-columns:repeat(2,minmax(0,1fr))}
 .metric{
@@ -968,28 +968,28 @@ main{
   padding-inline:16px;
   gap:12px}
 .topbar>span:first-child{
-  font-size:9px;
+  font-size:14px;
   letter-spacing:.5px}
 .host-status{
-  font-size:10px}
+  font-size:14px}
 .sidebar{
   padding:15px 16px 10px}
 .sidebar nav{
   margin-top:12px}
 .sidebar nav button{
-  font-size:10px;
+  font-size:14px;
   padding:8px}
 .nav-count{
-  font-size:10px}
+  font-size:14px}
 .page-heading{
   display:block;
   margin:7px 0 24px}
 .page-heading>.button-row{
   margin-top:18px}
 .page-heading p{
-  font-size:13px}
+  font-size:14px}
 .eyebrow{
-  font-size:9px}
+  font-size:14px}
 .summary{
   gap:9px;
   margin-bottom:23px}
@@ -999,18 +999,18 @@ main{
 .metric strong{
   font-size:29px}
 .metric>span{
-  font-size:11px}
+  font-size:14px}
 .metric small{
-  font-size:10px}
+  font-size:14px}
 .metric>div{
   gap:6px}
 .attention-metric p{
-  font-size:10px}
+  font-size:14px}
 .filter-tabs{
   width:100%;
   justify-content:space-between}
 .filter-tabs button{
-  font-size:10px;
+  font-size:14px;
   padding:7px}
 .view-tools{
   width:100%;
@@ -1021,7 +1021,7 @@ main{
 .view-tools select{
   width:130px}
 .view-tools .button{
-  font-size:11px;
+  font-size:14px;
   padding-inline:10px}
 .printer-grid{
   grid-template-columns:1fr}
@@ -1032,7 +1032,7 @@ main{
 .job-name{
   font-size:14px}
 .card-footer{
-  font-size:11px}
+  font-size:14px}
 .camera-view{
   min-height:170px}
 .host-banner{
@@ -1041,7 +1041,7 @@ main{
   gap:12px;
   padding:15px}
 .host-banner p{
-  font-size:12px}
+  font-size:14px}
 .dialog{
   padding:22px 18px;
   max-height:calc(100dvh - 24px);
@@ -1101,11 +1101,11 @@ main{
   width:100%}
 footer{
   gap:15px;
-  font-size:8px}
+  font-size:14px}
 footer>span:last-child{
   letter-spacing:0}
 .dialog .muted{
-  font-size:12px}
+  font-size:14px}
 }
 
 
@@ -1113,11 +1113,11 @@ footer>span:last-child{
 .metric-container{position:relative;min-width:0}
 .metric-container>.metric{width:100%;height:100%;transition:border-color .15s,box-shadow .15s}
 .metric-container>.metric:hover{border-color:#9eb5a2;box-shadow:0 3px 14px #2546330c}
-.metric-action{display:block;margin-top:14px;font-size:11px;font-weight:500;color:#426c54}
-.metric-preview{position:absolute;top:calc(100% + 6px);left:0;z-index:4;width:max(100%,270px);max-width:calc(100vw - 40px);padding:16px 18px;border:1px solid #cedbc9;border-radius:8px;background:#fff;box-shadow:0 12px 35px #17352526;font-size:12px;overflow-wrap:anywhere}
+.metric-action{display:block;margin-top:14px;font-size:14px;font-weight:500;color:#426c54}
+.metric-preview{position:absolute;top:calc(100% + 6px);left:0;z-index:4;width:max(100%,270px);max-width:calc(100vw - 40px);padding:16px 18px;border:1px solid #cedbc9;border-radius:8px;background:#fff;box-shadow:0 12px 35px #17352526;font-size:14px;overflow-wrap:anywhere}
 .metric-preview:before{content:'';position:absolute;left:0;right:0;top:-8px;height:8px}
 .metric-container:last-child .metric-preview{left:auto;right:0}
-.metric-preview>strong{font-size:13px}
+.metric-preview>strong{font-size:14px}
 .metric-preview ul{padding-left:17px;margin:10px 0;max-height:240px;overflow:auto;overscroll-behavior:contain}
 .metric-preview li{padding:4px 0}
 .metric-preview p{margin:10px 0}
@@ -1129,7 +1129,7 @@ footer>span:last-child{
 .summary-printer-list>button>span:first-child{min-width:0}
 .summary-printer-list strong,.summary-printer-list small{display:block;overflow-wrap:anywhere}
 .summary-printer-list strong{font-weight:600;font-size:15px}
-.summary-printer-list small{margin-top:4px;font-size:12px}
+.summary-printer-list small{margin-top:4px;font-size:14px}
 @media(max-width:900px){.metric-container:nth-child(even) .metric-preview{left:auto;right:0}}
 
 /* Connections use the same cards, dialogs and source status as the fleet. */
@@ -1138,21 +1138,21 @@ footer>span:last-child{
 .connection-heading{display:flex;align-items:center;gap:11px;margin-bottom:20px}
 .connection-heading>div{flex:1;min-width:0}
 .connection-heading h3{margin:0 0 3px;overflow-wrap:anywhere}
-.connection-heading .badge{font-size:10px}
+.connection-heading .badge{font-size:14px}
 .connection-card dl{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 22px}
-.connection-card dt{font-size:11px;color:var(--muted);margin-bottom:5px}
-.connection-card dd{font-size:13px;overflow-wrap:anywhere}
-.connection-native{display:inline-block;margin-top:18px;font-size:12px}
+.connection-card dt{font-size:14px;color:var(--muted);margin-bottom:5px}
+.connection-card dd{font-size:14px;overflow-wrap:anywhere}
+.connection-native{display:inline-block;margin-top:18px;font-size:14px}
 .connection-fields{padding:0;margin:0;border:0;min-width:0}
-.connection-help{background:#f0f4e9;padding:14px;border-radius:6px;color:#526e5b;font-size:13px;line-height:1.65}
-.connection-options,.connection-advanced{margin:22px 0;font-size:13px;color:#506c5b}
+.connection-help{background:#f0f4e9;padding:14px;border-radius:6px;color:#526e5b;font-size:14px;line-height:1.65}
+.connection-options,.connection-advanced{margin:22px 0;font-size:14px;color:#506c5b}
 .connection-options summary,.connection-advanced summary{cursor:pointer;font-weight:600;margin-bottom:14px}
 .connection-options{border:1px solid var(--line);border-radius:6px;padding:14px}
 .connection-options summary{margin-bottom:0}
 .connection-options[open] summary{margin-bottom:18px}
-.connection-test-ok{background:#e8f2e3;padding:12px;border-radius:6px;color:#356544;font-size:13px}
+.connection-test-ok{background:#e8f2e3;padding:12px;border-radius:6px;color:#356544;font-size:14px}
 .discovery-panel{border:1px solid var(--line);border-radius:10px;background:#fafcf6;padding:22px;margin-bottom:22px}
 .discovery-row{display:flex;align-items:center;justify-content:space-between;gap:15px;border-top:1px solid var(--line);padding:15px 0}
 .discovery-row strong,.discovery-row small{display:block}
 .discovery-row small{margin-top:4px}
-@media(max-width:580px){.connection-card,.discovery-panel{padding:17px}.connection-card .button{font-size:11px;padding-inline:10px}.connection-heading{flex-wrap:wrap}.connection-heading>div{min-width:180px}.discovery-row{flex-wrap:wrap}.connection-grid{gap:12px}}
+@media(max-width:580px){.connection-card,.discovery-panel{padding:17px}.connection-card .button{font-size:14px;padding-inline:10px}.connection-heading{flex-wrap:wrap}.connection-heading>div{min-width:180px}.discovery-row{flex-wrap:wrap}.connection-grid{gap:12px}}

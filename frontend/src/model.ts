@@ -34,10 +34,10 @@ export const printerSchema = equipmentSchema.extend({
   capabilities: z.object({
     controls: z.boolean().default(false), controls_enabled: z.boolean().default(false),
     actions: z.array(z.enum(['pause', 'resume', 'cancel'])).default([]), files: z.boolean().default(false),
-    can_enable: z.boolean().default(false), toolpath: z.boolean().default(false),
+    can_enable: z.boolean().default(false), toolpath: z.boolean().default(false), chamber: z.boolean().default(false),
     monitoring: z.string().default('Qualification pending'), control_reason: z.string().default('')
   }),
-  camera: z.object({ available: z.boolean(), url: z.string().refine(url => /^\/api\/camera\/[A-Za-z0-9_-]+$/.test(url)) }),
+  camera: z.object({ available: z.boolean(), url: z.string().refine(url => /^\/api\/camera\/[A-Za-z0-9_-]+$/.test(url)), snapshot_url: z.string().regex(/^\/api\/camera\/[A-Za-z0-9_-]+\/snapshot$/).nullable().optional() }),
   native_url: nativeUrl.nullable().optional().default(null), native_connection: z.string().optional(),
   last_command: commandSchema.optional()
 });

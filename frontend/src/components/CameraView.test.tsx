@@ -1,0 +1,23 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { CameraView } from './CameraView';
+import { fleetSchema } from '../model';
+import { wireFleet } from '../test/fixtures';
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+it('loads still images, refreshes periodically and pauses refresh behind a dialog', () => {
+  vi.useFakeTimers();
+  const printer = fleetSchema.parse(wireFleet()).printers[0];
+  printer.camera.snapshot_url = '/api/camera/printer/snapshot';
+  const view = render(<CameraView printer={printer} hostAvailable demo={false} />);
+  const image = screen.getByAltText('Test printer snapshot');
+  fireEvent.load(image);
+  const first = image.getAttribute('src');
+  expect(first).toContain('/snapshot?');
+  expect(screen.queryByAltText('Test printer camera')).toBeNull();
+  act(() => { vi.advanceTimersByTime(30000); });
+  expect(image.getAttribute('src')).not.toBe(first);
+  view.rerender(<CameraView printer={printer} hostAvailable demo={false} suspended />);
+  const paused = image.getAttribute('src');
+  act(() => { vi.advanceTimersByTime(60000); });
+  expect(image.getAttribute('src')).toBe(paused);
+});

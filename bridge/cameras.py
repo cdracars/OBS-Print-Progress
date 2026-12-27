@@ -108,6 +108,29 @@ class CameraPool:
                 source.stop.set()
             self.sources.clear()
 
+    def snapshot(self, handler, adapter):
+        if not hasattr(adapter, 'camera_snapshot_url'):
+            return send_error_json(handler, 404, 'Still images are unavailable for this camera')
+        try:
+            url = adapter.camera_snapshot_url()
+            if urlsplit(url).scheme not in ('http', 'https'):
+                raise ValueError('A still-image camera address is required')
+            with urllib.request.urlopen(url, timeout=5) as response:
+                jpeg = response.read(8 * 1024 * 1024 + 1)
+            if len(jpeg) > 8 * 1024 * 1024 or not jpeg.startswith(b'\xff\xd8') or not jpeg.endswith(b'\xff\xd9'):
+                raise ValueError('Camera did not return a JPEG snapshot')
+            handler.send_response(200)
+            handler.send_header('Content-Type', 'image/jpeg')
+            handler.send_header('Content-Length', str(len(jpeg)))
+            handler.send_header('Cache-Control', 'no-store')
+            handler.end_headers()
+            handler.wfile.write(jpeg)
+        except CLIENT_GONE:
+            pass
+        except Exception:
+            # Camera URLs may contain credentials; never expose upstream errors.
+            return send_error_json(handler, 502, 'Snapshot unavailable. You can try live video.')
+
     def serve(self, handler, adapter):
         cfg = adapter.cfg
         if cfg.get('camera'):

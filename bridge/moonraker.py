@@ -11,7 +11,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
-from urllib.parse import urlsplit, urljoin, quote
+from urllib.parse import urlsplit, urljoin, quote, parse_qsl, urlencode, urlunsplit
 
 from .base import Adapter, describe_error, CommandRejected
 from .httputil import send_error_json, CLIENT_GONE
@@ -305,6 +305,30 @@ class MoonrakerAdapter(Adapter):
 
     def serve_camera(self, h):
         self.proxy(h, self.camera_url())
+
+    def camera_snapshot_url(self):
+        base = self.base or self.candidates()[0]
+        host = urlsplit(base).hostname
+        web_root = 'http://%s/' % host
+        custom = self.cfg.get('camera')
+        if not custom:
+            with urllib.request.urlopen((self.base or self.resolve_base()) + '/server/webcams/list', timeout=4) as response:
+                cameras = json.load(response)['result']['webcams']
+            for camera in cameras:
+                if camera.get('enabled', True) and camera.get('snapshot_url'):
+                    return urljoin(web_root, camera['snapshot_url'])
+            raise ValueError('No snapshot address is configured for this camera')
+        # Use the configured camera, rather than selecting a different webcam.
+        parts = urlsplit(custom)
+        query = dict(parse_qsl(parts.query))
+        if query.get('action') == 'stream':
+            query['action'] = 'snapshot'
+            return urlunsplit(parts._replace(query=urlencode(query)))
+        if parts.path.endswith('/stream'):
+            return urlunsplit(parts._replace(path=parts.path[:-7] + '/snapshot'))
+        if query.get('action') == 'snapshot' or parts.path.endswith('/snapshot'):
+            return custom
+        raise ValueError('This camera has no known still-image address. Open live video instead.')
 
 
 class SnapmakerU1Adapter(MoonrakerAdapter):
